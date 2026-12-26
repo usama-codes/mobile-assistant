@@ -1,6 +1,9 @@
 # Keep the native-bridged model runtimes intact.
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.ai.edge.** { *; }
+# device_calendar serialises its models with Gson by field name; R8 would
+# rename the fields and every calendar would come back with null values.
+-keep class com.builttoroam.devicecalendar.** { *; }
 # Optional classes referenced by dependencies but never used by this app.
 -dontwarn com.google.auto.value.extension.memoized.Memoized
 -dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile

@@ -1,6 +1,7 @@
 import 'package:device_calendar/device_calendar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:intl/intl.dart';
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -105,11 +106,6 @@ class CalendarTool implements AgentTool {
 
           final allCals = calsResult.data?.toList() ?? <Calendar>[];
           debugPrint('[CalendarTool] Total calendars: ${allCals.length}');
-          for (final c in allCals) {
-            debugPrint(
-              '[CalendarTool]   - "${c.name}" id=${c.id} isReadOnly=${c.isReadOnly}',
-            );
-          }
 
           // Prefer writable calendars; fall back to all if none found
           var writableCals = allCals
@@ -133,7 +129,10 @@ class CalendarTool implements AgentTool {
           }
           selectedCal ??= writableCals.first;
 
-          final calId = selectedCal.id!;
+          final calId = selectedCal.id;
+          if (calId == null) {
+            return 'Could not read the calendars on this phone. Open your Calendar app once, then try again.';
+          }
           debugPrint('[CalendarTool] Using calendar id=$calId');
 
           final start = DateTime.parse(params['startDate'] as String);
@@ -152,7 +151,8 @@ class CalendarTool implements AgentTool {
           );
 
           if (result?.isSuccess == true && result!.data != null) {
-            return "✅ '${params['title']}' added to your calendar for ${start.toLocal()}.";
+            final when = DateFormat('EEE d MMM, HH:mm').format(start.toLocal());
+            return 'Added “${params['title']}” for $when.';
           }
 
           final errMsgs =

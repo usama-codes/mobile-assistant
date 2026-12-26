@@ -179,6 +179,8 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard>
                       : labelDate(
                           p.startDate!,
                           end: p.isCalendarEvent ? p.endDate : null,
+                          // Expenses are dated, not timed.
+                          withTime: !p.isExpense,
                         ),
                   style: t.bodyLarge!.copyWith(fontFeatures: AppTheme.tabular),
                 ),

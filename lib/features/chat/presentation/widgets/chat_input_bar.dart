@@ -139,6 +139,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         hintText: widget.isListening
                             ? 'Listening…'
                             : 'Ask or tell me something',
+                        hintMaxLines: 1,
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,

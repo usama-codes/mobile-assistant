@@ -355,6 +355,27 @@ class AppTheme {
           ),
         ),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: cs.surfaceContainerLow,
+        indicatorColor: cs.primaryContainer,
+        elevation: 0,
+        selectedIconTheme: IconThemeData(
+          size: 24,
+          color: cs.onPrimaryContainer,
+        ),
+        unselectedIconTheme: IconThemeData(
+          size: 24,
+          color: cs.onSurfaceVariant,
+        ),
+        selectedLabelTextStyle: text.labelMedium!.copyWith(
+          color: cs.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelTextStyle: text.labelMedium!.copyWith(
+          color: cs.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: sp.label,

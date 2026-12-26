@@ -2,6 +2,7 @@ import 'package:flutter_gemma/flutter_gemma.dart' hide Tool;
 import 'package:flutter_gemma_mediapipe/flutter_gemma_mediapipe.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
+import 'package:mobile_assistant/core/services/thought_signature_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum InferenceStrategy { cloudOnly, localOnly, hybrid }
@@ -241,10 +242,13 @@ class InferenceService {
           apiKey: apiKey,
           systemInstruction: Content.system(systemInstruction),
           tools: tools,
+          httpClient: ThoughtSignatureClient(),
         ).startChat(history: chatHistory);
 
     logger.i('Running cloud inference with $modelName');
-    final response = await session.sendMessage(prompt);
+    final response = await session
+        .sendMessage(prompt)
+        .timeout(const Duration(seconds: 30));
 
     return InferenceResponse(
       text: response.text,

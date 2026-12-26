@@ -3,12 +3,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:mobile_assistant/core/services/profile_service.dart';
 import 'package:google_generative_ai/google_generative_ai.dart'
     as gen_ai
     show ChatSession;
 import 'package:google_generative_ai/google_generative_ai.dart'
     hide ChatSession;
+import 'package:intl/intl.dart';
 import 'package:mobile_assistant/core/agent/action_extractor.dart';
 import 'package:mobile_assistant/core/agent/agent_service.dart';
 import 'package:mobile_assistant/core/agent/tools/document_tool.dart';
@@ -153,26 +155,103 @@ class ChatNotifier extends _$ChatNotifier {
     _confirmationCompleter?.complete(null);
   }
 
-  /// Build an [ActionProposal] from a cloud model function call so it can be
-  /// reviewed before any calendar write.
+  /// Turns a model tool call that writes something into a label for the
+  /// user to check. Returns null for tools that only read.
   ActionProposal? _proposalFromFunctionCall(FunctionCall call) {
     final args = call.args;
-    final title = args['title'] as String?;
-    if (title == null || title.trim().isEmpty) return null;
+    String? text(String key) {
+      final v = args[key];
+      return v is String && v.trim().isNotEmpty ? v.trim() : null;
+    }
 
-    final start = _parseDateArg(args['startDate']);
-    final end =
-        _parseDateArg(args['endDate']) ??
-        (start?.add(const Duration(hours: 1)));
-    return ActionProposal(
-      action: call.name,
-      title: title.trim(),
-      startDate: start,
-      endDate: end,
-      description: args['description'] as String?,
-      location: args['location'] as String?,
-      confidence: 0.85, // model-initiated calls are explicit intents
-    );
+    switch (call.name) {
+      case 'create_calendar_event':
+        final title = text('title');
+        if (title == null) return null;
+        final start = _parseDateArg(args['startDate']);
+        return ActionProposal(
+          action: call.name,
+          title: title,
+          startDate: start,
+          endDate:
+              _parseDateArg(args['endDate']) ??
+              start?.add(const Duration(hours: 1)),
+          description: text('description'),
+          location: text('location'),
+          confidence: 0.85, // model-initiated calls are explicit intents
+        );
+      case 'create_task':
+        final title = text('title');
+        if (title == null) return null;
+        return ActionProposal(
+          action: call.name,
+          title: title,
+          startDate: _parseDateArg(args['dueDate']),
+          description: text('description'),
+          confidence: 0.85,
+          rawParams: {
+            if (text('priority') != null) 'priority': text('priority'),
+            if (text('recurrenceRule') != null)
+              'recurrenceRule': text('recurrenceRule'),
+          },
+        );
+      case 'log_expense':
+        final vendor = text('vendor');
+        final amount = args['amount'];
+        if (vendor == null || amount is! num) return null;
+        return ActionProposal(
+          action: call.name,
+          title: vendor,
+          startDate: _parseDateArg(args['date']) ?? DateTime.now(),
+          confidence: 0.85,
+          rawParams: {
+            'amount': amount,
+            'vendor': vendor,
+            'category': text('category') ?? 'other',
+          },
+        );
+      case 'remember_fact':
+        final fact = text('fact');
+        if (fact == null) return null;
+        return ActionProposal(
+          action: call.name,
+          title: fact,
+          confidence: 0.85,
+          rawParams: {
+            if (args['importance'] is num) 'importance': args['importance'],
+            if (args['is_sensitive'] is bool)
+              'is_sensitive': args['is_sensitive'],
+          },
+        );
+      default:
+        return null;
+    }
+  }
+
+  /// Plain-language title for a tool step, while running and once done.
+  static String _stepTitle(String tool, {required bool done}) {
+    final (running, finished) = switch (tool) {
+      'create_calendar_event' => ('Adding to calendar…', 'Added to calendar'),
+      'get_upcoming_events' => (
+        'Looking at your calendar…',
+        'Looked at calendar',
+      ),
+      'create_task' => ('Adding task…', 'Task added'),
+      'edit_task' => ('Updating task…', 'Task updated'),
+      'complete_task' => ('Completing task…', 'Task completed'),
+      'delete_task' => ('Deleting task…', 'Task deleted'),
+      'get_overdue_tasks' => ('Looking for overdue tasks…', 'Looked at tasks'),
+      'get_workload' => ('Looking at your tasks…', 'Looked at tasks'),
+      'log_expense' => ('Logging expense…', 'Expense logged'),
+      'get_expenses' => ('Looking up expenses…', 'Looked up expenses'),
+      'remember_fact' => ('Remembering…', 'Remembered'),
+      'forget_fact' => ('Removing from memory…', 'Removed from memory'),
+      'search_memory' => ('Searching memory…', 'Searched memory'),
+      'create_document' => ('Saving document…', 'Document saved'),
+      'search_documents' => ('Searching documents…', 'Searched documents'),
+      _ => ('Working…', tool.replaceAll('_', ' ')),
+    };
+    return done ? finished : running;
   }
 
   DateTime? _parseDateArg(dynamic value) {
@@ -202,6 +281,13 @@ class ChatNotifier extends _$ChatNotifier {
         return agentService.dispatchFunctionCall(
           FunctionCall('log_expense', proposal.toExpenseParams()),
         );
+      case 'remember_fact':
+        return agentService.dispatchFunctionCall(
+          FunctionCall('remember_fact', {
+            ...proposal.rawParams,
+            'fact': proposal.title,
+          }),
+        );
       default:
         return {'error': 'Unknown action: ${proposal.action}'};
     }
@@ -210,15 +296,17 @@ class ChatNotifier extends _$ChatNotifier {
   /// Run a confirmed proposal, tracking progress as a plan step.
   Future<void> _executeProposalAndRecord(ActionProposal proposal) async {
     final plan = List<AgentStep>.from(state.currentPlan);
-    plan.add(AgentStep('Executing ${proposal.action}...'));
+    plan.add(AgentStep(_stepTitle(proposal.action, done: false)));
     state = state.copyWith(currentPlan: plan);
 
     final result = await _executeProposal(proposal);
 
     final updatedPlan = List<AgentStep>.from(state.currentPlan);
-    updatedPlan.last.isCompleted = true;
-    updatedPlan.last.result =
-        result['result']?.toString() ?? result['error']?.toString();
+    updatedPlan[updatedPlan.length - 1] = AgentStep(
+      _stepTitle(proposal.action, done: true),
+      isCompleted: true,
+      result: result['result']?.toString() ?? result['error']?.toString(),
+    );
     state = state.copyWith(currentPlan: updatedPlan);
   }
 
@@ -368,6 +456,7 @@ class ChatNotifier extends _$ChatNotifier {
       final tasksAsync = ref.read(tasksProvider);
       final currentTasks = tasksAsync.value ?? [];
       final tasksContext = currentTasks
+          .where((t) => !t.completed)
           .map(
             (t) =>
                 "{id: ${t.id}, title: '${t.title}', priority: '${t.priority.name}', dueDate: '${t.dueDate.toIso8601String()}'}",
@@ -406,7 +495,7 @@ class ChatNotifier extends _$ChatNotifier {
       final systemInstruction =
           '''
 You are a proactive local agent. Use the provided tools to fulfill requests.
-Current time: ${DateTime.now().toIso8601String()}
+Current time: ${DateFormat('EEEE d MMMM y, HH:mm').format(DateTime.now())} (${DateTime.now().toIso8601String()})
 Pending tasks: [$tasksContext]
 
 Relevant Memories: 
@@ -566,6 +655,7 @@ $documentContext
       while (currentFunctionCalls.isNotEmpty && aiChatSession != null) {
         final calls = currentFunctionCalls.toList();
         final functionResponses = <FunctionResponse>[];
+        var discarded = false;
 
         for (final call in calls) {
           if (call.name == 'create_execution_plan') {
@@ -583,47 +673,44 @@ $documentContext
             continue;
           }
 
-          // ── Confirm gate: no calendar write without explicit user OK ────
-          if (call.name == 'create_calendar_event') {
-            final proposal = _proposalFromFunctionCall(call);
-            if (proposal != null) {
-              final confirmed = await _awaitConfirmation(proposal);
-              if (confirmed == null) {
-                functionResponses.add(
-                  FunctionResponse(call.name, {
-                    'result': 'cancelled',
-                    'message':
-                        'The user declined to create this calendar event.',
-                  }),
-                );
-                continue;
-              }
-              final gatePlan = List<AgentStep>.from(state.currentPlan);
-              gatePlan.add(AgentStep('Creating calendar event...'));
-              state = state.copyWith(currentPlan: gatePlan);
-
-              final gateResult = await ref
-                  .read(agentServiceProvider)
-                  .dispatchFunctionCall(
-                    FunctionCall(call.name, confirmed.toCalendarParams()),
-                  );
-
-              final gateUpdated = List<AgentStep>.from(state.currentPlan);
-              gateUpdated.last.isCompleted = true;
-              gateUpdated.last.result =
-                  gateResult['result']?.toString() ??
-                  gateResult['error']?.toString();
-              state = state.copyWith(currentPlan: gateUpdated);
-
-              functionResponses.add(FunctionResponse(call.name, gateResult));
+          // ── Confirm gate: nothing is written until the user checks it ───
+          final proposal = _proposalFromFunctionCall(call);
+          if (proposal != null) {
+            final confirmed = await _awaitConfirmation(proposal);
+            if (confirmed == null) {
+              discarded = true;
+              functionResponses.add(
+                FunctionResponse(call.name, {
+                  'result': 'cancelled',
+                  'message':
+                      'The user discarded this. Nothing was saved; do not retry unless asked.',
+                }),
+              );
               continue;
             }
-            // Fall through to normal execution if proposal parsing failed
+            final gatePlan = List<AgentStep>.from(state.currentPlan);
+            gatePlan.add(AgentStep(_stepTitle(call.name, done: false)));
+            state = state.copyWith(currentPlan: gatePlan);
+
+            final gateResult = await _executeProposal(confirmed);
+
+            final gateUpdated = List<AgentStep>.from(state.currentPlan);
+            gateUpdated[gateUpdated.length - 1] = AgentStep(
+              _stepTitle(call.name, done: true),
+              isCompleted: true,
+              result:
+                  gateResult['result']?.toString() ??
+                  gateResult['error']?.toString(),
+            );
+            state = state.copyWith(currentPlan: gateUpdated);
+
+            functionResponses.add(FunctionResponse(call.name, gateResult));
+            continue;
           }
 
           // Add step to UI
           final plan = List<AgentStep>.from(state.currentPlan);
-          plan.add(AgentStep('Executing ${call.name}...'));
+          plan.add(AgentStep(_stepTitle(call.name, done: false)));
           state = state.copyWith(currentPlan: plan);
 
           final result = await ref
@@ -631,22 +718,32 @@ $documentContext
               .dispatchFunctionCall(call);
 
           final updatedPlan = List<AgentStep>.from(state.currentPlan);
-          updatedPlan.last.isCompleted = true;
-          updatedPlan.last.result =
-              result['result']?.toString() ?? result['error']?.toString();
+          updatedPlan[updatedPlan.length - 1] = AgentStep(
+            _stepTitle(call.name, done: true),
+            isCompleted: true,
+            result: result['result']?.toString() ?? result['error']?.toString(),
+          );
           state = state.copyWith(currentPlan: updatedPlan);
 
           functionResponses.add(FunctionResponse(call.name, result));
         }
 
+        // The user said no: end the turn quietly rather than have the model
+        // talk about it or try again.
+        if (discarded) {
+          responseText = null;
+          break;
+        }
+
         // Send results back to Gemini
         try {
-          final toolResponse = await aiChatSession.sendMessage(
-            Content.functionResponses(functionResponses),
-          );
+          final toolResponse = await aiChatSession
+              .sendMessage(Content.functionResponses(functionResponses))
+              .timeout(const Duration(seconds: 60));
           currentFunctionCalls = toolResponse.functionCalls.toList();
           responseText = toolResponse.text;
         } catch (e) {
+          debugPrint('Tool response failed: $e');
           logger.w('Tool response failed', error: e);
           if (e.toString().toLowerCase().contains('spike') ||
               e.toString().contains('503') ||
@@ -694,7 +791,12 @@ $documentContext
     } catch (e) {
       setError('Error: $e');
     } finally {
-      state = state.copyWith(isGenerating: false);
+      // Plan entries only describe intent; drop any that never ran so no
+      // spinner is left behind once the turn ends.
+      state = state.copyWith(
+        isGenerating: false,
+        currentPlan: state.currentPlan.where((s) => s.isCompleted).toList(),
+      );
     }
   }
 

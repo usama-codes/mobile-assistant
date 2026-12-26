@@ -280,10 +280,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             child: Text(
-              state.isGenerating
-                  ? 'Writing…'
-                  : state.pendingAction != null
+              state.pendingAction != null
                   ? 'Waiting for you to check'
+                  : state.isGenerating
+                  ? 'Writing…'
                   : 'Kept on this phone',
               key: ValueKey('${state.isGenerating}${state.pendingAction}'),
               style: t.bodySmall!.copyWith(
@@ -352,15 +352,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     // Build item list: messages + in-progress plan steps
-    final items = <_ChatItem>[];
-    for (final msg in state.messages) {
-      items.add(_ChatItem.message(msg));
-    }
-    // Interleave plan steps before the typing indicator
-    for (final step in state.currentPlan) {
-      items.add(_ChatItem.step(step));
-    }
-    if (state.isGenerating && state.currentPlan.isEmpty) {
+    // Steps from the current turn sit between the user's last message and
+    // the reply they led to, in the order they happened.
+    final lastUser = state.messages.lastIndexWhere((m) => m.isUser);
+    final items = <_ChatItem>[
+      for (final msg in state.messages.take(lastUser + 1))
+        _ChatItem.message(msg),
+      for (final step in state.currentPlan) _ChatItem.step(step),
+      for (final msg in state.messages.skip(lastUser + 1))
+        _ChatItem.message(msg),
+    ];
+    if (state.isGenerating &&
+        state.currentPlan.isEmpty &&
+        state.pendingAction == null) {
       items.add(_ChatItem.typing());
     }
 
