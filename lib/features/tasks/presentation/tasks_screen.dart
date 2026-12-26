@@ -593,7 +593,9 @@ Future<void> _showTaskSheet(
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
                           const SnackBar(
-                            content: Text('Task due date cannot be in the past'),
+                            content: Text(
+                              'Task due date cannot be in the past',
+                            ),
                             duration: Duration(seconds: 2),
                           ),
                         );

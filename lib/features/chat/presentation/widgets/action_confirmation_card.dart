@@ -22,8 +22,7 @@ class ActionConfirmationCard extends StatefulWidget {
   final VoidCallback onCancel;
 
   @override
-  State<ActionConfirmationCard> createState() =>
-      _ActionConfirmationCardState();
+  State<ActionConfirmationCard> createState() => _ActionConfirmationCardState();
 }
 
 class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
@@ -41,10 +40,10 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
     _isEditing = false;
     _proposal = widget.proposal;
     _titleController = TextEditingController(text: _proposal.title);
-    _descriptionController =
-        TextEditingController(text: _proposal.description ?? '');
-    _locationController =
-        TextEditingController(text: _proposal.location ?? '');
+    _descriptionController = TextEditingController(
+      text: _proposal.description ?? '',
+    );
+    _locationController = TextEditingController(text: _proposal.location ?? '');
   }
 
   @override
@@ -118,8 +117,10 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
               children: [
                 // Action type chip
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: _confidenceColor().withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
@@ -136,8 +137,10 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                 const SizedBox(width: 8),
                 // Confidence badge
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
@@ -223,7 +226,9 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                     label: 'Notes',
                     child: _isEditing
                         ? _EditableTextField(
-                            controller: _descriptionController, maxLines: 2)
+                            controller: _descriptionController,
+                            maxLines: 2,
+                          )
                         : Text(
                             _proposal.description ?? '—',
                             style: theme.textTheme.bodyMedium,
@@ -297,8 +302,19 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
     final local = dt.toLocal();
     final day = local.day;
     const monthNames = [
-      '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final hour = local.hour;
     final minute = local.minute.toString().padLeft(2, '0');
@@ -325,8 +341,11 @@ class _SourceDocBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.description_outlined,
-              size: 10, color: AppTheme.accent),
+          const Icon(
+            Icons.description_outlined,
+            size: 10,
+            color: AppTheme.accent,
+          ),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -400,17 +419,14 @@ class _EditableTextField extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyMedium,
       decoration: InputDecoration(
         isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
-          borderSide:
-              BorderSide(color: Theme.of(context).colorScheme.outline),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
-          borderSide:
-              BorderSide(color: Theme.of(context).colorScheme.outline),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
         ),
         filled: true,
         fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -454,14 +470,16 @@ class _EditableDateChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(6),
-          border:
-              Border.all(color: Theme.of(context).colorScheme.outline),
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.calendar_today_rounded,
-                size: 12, color: AppTheme.accent),
+            const Icon(
+              Icons.calendar_today_rounded,
+              size: 12,
+              color: AppTheme.accent,
+            ),
             const SizedBox(width: 4),
             Text(
               date != null

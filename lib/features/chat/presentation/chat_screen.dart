@@ -204,7 +204,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ref.read(chatNotifierProvider.notifier).removeAttachment(),
             isListening: voiceState.isListening,
             onMic: () async {
-              final err = await ref.read(voiceNotifierProvider.notifier).startListening();
+              final err = await ref
+                  .read(voiceNotifierProvider.notifier)
+                  .startListening();
               if (err.isNotEmpty && mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -216,8 +218,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             },
             onMicStop: () async {
               await ref.read(voiceNotifierProvider.notifier).stopListening();
-              final transcript =
-                  ref.read(voiceNotifierProvider.notifier).consumeTranscript();
+              final transcript = ref
+                  .read(voiceNotifierProvider.notifier)
+                  .consumeTranscript();
               if (transcript.isNotEmpty) {
                 _inputCtrl.text = transcript;
                 _sendMessage();

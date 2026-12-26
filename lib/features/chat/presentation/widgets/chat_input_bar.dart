@@ -156,18 +156,16 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           onTap: widget.onMicStop,
                         )
                       : _hasText
-                          ? _SendBtn(
-                              key: const ValueKey('send'),
-                              isGenerating: widget.isGenerating,
-                              onTap: widget.onSend,
-                            )
-                          : _MicBtn(
-                              key: const ValueKey('mic'),
-                              isListening: false,
-                              onTap: widget.isGenerating
-                                  ? null
-                                  : widget.onMic,
-                            ),
+                      ? _SendBtn(
+                          key: const ValueKey('send'),
+                          isGenerating: widget.isGenerating,
+                          onTap: widget.onSend,
+                        )
+                      : _MicBtn(
+                          key: const ValueKey('mic'),
+                          isListening: false,
+                          onTap: widget.isGenerating ? null : widget.onMic,
+                        ),
                 ),
               ],
             ),
@@ -325,8 +323,8 @@ class _MicBtnState extends State<_MicBtn> with SingleTickerProviderStateMixin {
                   color: widget.isListening
                       ? AppTheme.accent
                       : (widget.onTap != null
-                          ? Theme.of(context).colorScheme.onSurfaceVariant
-                          : Theme.of(context).disabledColor),
+                            ? Theme.of(context).colorScheme.onSurfaceVariant
+                            : Theme.of(context).disabledColor),
                 ),
               ),
             );

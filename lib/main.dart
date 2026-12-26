@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_assistant/features/settings/presentation/settings_provider.dart';
@@ -22,11 +21,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Only fast, critical-path work before runApp().
-  try {
-    await dotenv.load();
-  } catch (e) {
-    logger.e('Could not load .env file', error: e);
-  }
   final objectBox = await ObjectBox.create();
 
   runApp(

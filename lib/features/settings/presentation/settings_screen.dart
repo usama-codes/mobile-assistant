@@ -9,10 +9,11 @@ import 'package:mobile_assistant/main.dart';
 import 'package:mobile_assistant/shared/models/user_profile.dart';
 import 'package:mobile_assistant/shared/widgets/download_indicator.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Loads calendar integration status. Refetch on demand via [ref.refresh].
-final calendarStatusProvider = FutureProvider<CalendarStatusResult>((ref) async {
+final calendarStatusProvider = FutureProvider<CalendarStatusResult>((
+  ref,
+) async {
   return CalendarStatusService.instance.checkStatus();
 });
 
@@ -64,9 +65,14 @@ class SettingsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (state.userProfile != null) ...[
-                    _buildProfileHeader(context, ref, theme, state.userProfile!),
+                    _buildProfileHeader(
+                      context,
+                      ref,
+                      theme,
+                      state.userProfile!,
+                    ),
                   ],
-                  
+
                   _buildSectionHeader(
                     theme,
                     AppLocalizations.of(context)!.preferences.toUpperCase(),
@@ -88,9 +94,8 @@ class SettingsScreen extends ConsumerWidget {
                         subtitle: 'Read aloud the assistant responses',
                         trailing: Switch(
                           value: state.isTtsEnabled,
-                          onChanged: (v) => ref
-                              .read(settingsProvider.notifier)
-                              .toggleTts(v),
+                          onChanged: (v) =>
+                              ref.read(settingsProvider.notifier).toggleTts(v),
                         ),
                       ),
                     ],
@@ -484,12 +489,20 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildProfileHeader(BuildContext context, WidgetRef ref, ThemeData theme, UserProfile profile) {
-    final initial = profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?';
+  Widget _buildProfileHeader(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeData theme,
+    UserProfile profile,
+  ) {
+    final initial = profile.name.isNotEmpty
+        ? profile.name[0].toUpperCase()
+        : '?';
     // Mask API key for display
     String maskedApiKey = 'Not set';
     if (profile.apiKey.length > 8) {
-      maskedApiKey = '${profile.apiKey.substring(0, 4)}...${profile.apiKey.substring(profile.apiKey.length - 4)}';
+      maskedApiKey =
+          '${profile.apiKey.substring(0, 4)}...${profile.apiKey.substring(profile.apiKey.length - 4)}';
     } else if (profile.apiKey.isNotEmpty) {
       maskedApiKey = '***';
     }
@@ -515,7 +528,9 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               CircleAvatar(
                 radius: 32,
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: 0.2,
+                ),
                 child: Text(
                   initial,
                   style: TextStyle(
@@ -543,7 +558,9 @@ class SettingsScreen extends ConsumerWidget {
                       profile.email,
                       style: TextStyle(
                         fontSize: 14,
-                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                        color: theme.textTheme.bodyMedium?.color?.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
                     ),
                   ],
@@ -581,12 +598,15 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
               TextButton.icon(
-                onPressed: () => _showEditProfileSheet(context, ref, theme, profile),
+                onPressed: () =>
+                    _showEditProfileSheet(context, ref, theme, profile),
                 icon: const Icon(Icons.edit, size: 16),
                 label: const Text('Edit'),
                 style: TextButton.styleFrom(
                   foregroundColor: theme.colorScheme.primary,
-                  backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                  backgroundColor: theme.colorScheme.primary.withValues(
+                    alpha: 0.1,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -599,7 +619,12 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _showEditProfileSheet(BuildContext context, WidgetRef ref, ThemeData theme, UserProfile profile) {
+  void _showEditProfileSheet(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeData theme,
+    UserProfile profile,
+  ) {
     final nameCtrl = TextEditingController(text: profile.name);
     final emailCtrl = TextEditingController(text: profile.email);
     final apiKeyCtrl = TextEditingController(text: profile.apiKey);
@@ -650,18 +675,24 @@ class SettingsScreen extends ConsumerWidget {
                       controller: nameCtrl,
                       decoration: InputDecoration(
                         labelText: 'Full Name',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                      validator: (v) =>
+                          v == null || v.isEmpty ? 'Required' : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: emailCtrl,
                       decoration: InputDecoration(
                         labelText: 'Email Address',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                      validator: (v) =>
+                          v == null || v.isEmpty ? 'Required' : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -669,19 +700,25 @@ class SettingsScreen extends ConsumerWidget {
                       obscureText: obscureApiKey,
                       decoration: InputDecoration(
                         labelText: 'Gemini API Key',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            obscureApiKey ? Icons.visibility : Icons.visibility_off,
+                            obscureApiKey
+                                ? Icons.visibility
+                                : Icons.visibility_off,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                          onPressed: () => setState(() => obscureApiKey = !obscureApiKey),
+                          onPressed: () =>
+                              setState(() => obscureApiKey = !obscureApiKey),
                         ),
                       ),
                       validator: (v) {
                         if (v == null || v.isEmpty) return 'Required';
                         // Basic Gemini API key validation: starts with "AI" and is at least 39 characters
-                        if (!v.startsWith('AI')) return 'Invalid API key format (should start with "AI")';
+                        if (!v.startsWith('AI'))
+                          return 'Invalid API key format (should start with "AI")';
                         if (v.length < 39) return 'API key is too short';
                         return null;
                       },
@@ -696,54 +733,65 @@ class SettingsScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      onPressed: isValidating ? null : () async {
-                        if (formKey.currentState!.validate()) {
-                          setState(() => isValidating = true);
+                      onPressed: isValidating
+                          ? null
+                          : () async {
+                              if (formKey.currentState!.validate()) {
+                                setState(() => isValidating = true);
 
-                          // Validate API key by making a test request
-                          final apiKey = apiKeyCtrl.text.trim();
-                          bool isValid = false;
-                          try {
-                            // Simple validation: check format
-                            if (apiKey.startsWith('AI') && apiKey.length >= 39) {
-                              isValid = true;
-                            }
-                          } catch (_) {
-                            isValid = false;
-                          }
+                                // Validate API key by making a test request
+                                final apiKey = apiKeyCtrl.text.trim();
+                                bool isValid = false;
+                                try {
+                                  // Simple validation: check format
+                                  if (apiKey.startsWith('AI') &&
+                                      apiKey.length >= 39) {
+                                    isValid = true;
+                                  }
+                                } catch (_) {
+                                  isValid = false;
+                                }
 
-                          if (!ctx.mounted) return;
-                          setState(() => isValidating = false);
+                                if (!ctx.mounted) return;
+                                setState(() => isValidating = false);
 
-                          if (isValid) {
-                            final newProfile = profile.copyWith(
-                              name: nameCtrl.text.trim(),
-                              email: emailCtrl.text.trim(),
-                              apiKey: apiKey,
-                            );
-                            // Live update dotenv
-                            dotenv.env['GEMINI_API_KEY'] = newProfile.apiKey;
-                            ref.read(settingsProvider.notifier).updateProfile(newProfile);
-                            Navigator.pop(ctx);
-                          } else {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              const SnackBar(
-                                content: Text('Invalid API key. Please check and try again.'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
+                                if (isValid) {
+                                  final newProfile = profile.copyWith(
+                                    name: nameCtrl.text.trim(),
+                                    email: emailCtrl.text.trim(),
+                                    apiKey: apiKey,
+                                  );
+                                  ref
+                                      .read(settingsProvider.notifier)
+                                      .updateProfile(newProfile);
+                                  Navigator.pop(ctx);
+                                } else {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Invalid API key. Please check and try again.',
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
                       child: isValidating
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Text(
                               'Save Changes',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                     ),
                   ],
@@ -787,8 +835,8 @@ class _CalendarIntegrationCard extends ConsumerWidget {
           final icon = status.isReady
               ? Icons.event_available
               : status.issue == CalendarIssue.noPermission
-                  ? Icons.lock_outline
-                  : Icons.calendar_month_outlined;
+              ? Icons.lock_outline
+              : Icons.calendar_month_outlined;
 
           final iconColor = status.isReady
               ? Colors.green
@@ -798,7 +846,9 @@ class _CalendarIntegrationCard extends ConsumerWidget {
               ? TextButton(
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.primary,
-                    backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    backgroundColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.1,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -807,8 +857,10 @@ class _CalendarIntegrationCard extends ConsumerWidget {
                     if (status.actionMode == CalendarAction.requestPermission) {
                       await CalendarStatusService.instance.requestPermission();
                       ref.invalidate(calendarStatusProvider);
-                    } else if (status.actionMode == CalendarAction.openAccountSettings) {
-                      await CalendarStatusService.instance.openAccountSettings();
+                    } else if (status.actionMode ==
+                        CalendarAction.openAccountSettings) {
+                      await CalendarStatusService.instance
+                          .openAccountSettings();
                     }
                   },
                   child: Text(status.actionLabel ?? 'Fix'),
@@ -816,7 +868,10 @@ class _CalendarIntegrationCard extends ConsumerWidget {
               : null;
 
           return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 4,
+            ),
             leading: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(

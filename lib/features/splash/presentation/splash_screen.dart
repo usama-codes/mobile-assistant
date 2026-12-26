@@ -69,8 +69,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final started = DateTime.now();
 
     final isAccountCreated = await ProfileService.instance.isAccountCreated();
-    final isOnboardingComplete =
-        await ProfileService.instance.isOnboardingComplete();
+    final isOnboardingComplete = await ProfileService.instance
+        .isOnboardingComplete();
 
     // settingsProvider contains app lock setting
     final settings = await ref.read(settingsProvider.future);

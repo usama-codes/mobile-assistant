@@ -161,8 +161,7 @@ Rules:
         return null;
       }
 
-      final confidence =
-          (json['confidence'] as num?)?.toDouble() ?? 0.5;
+      final confidence = (json['confidence'] as num?)?.toDouble() ?? 0.5;
       if (confidence < 0.5) {
         logger.i('ActionExtractor: confidence too low ($confidence), skipping');
         return null;

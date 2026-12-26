@@ -1,3 +1,18 @@
+analyzer:
+  language:
+    # Inference is strict by default in very_good_analysis; this code predates it.
+    strict-inference: false
+    strict-raw-types: false
+  exclude:
+    - build/**
+    - "**/*.g.dart"
+    - scripts/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
 include: package:very_good_analysis/analysis_options.yaml
 
 linter:

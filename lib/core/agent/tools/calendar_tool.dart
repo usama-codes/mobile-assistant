@@ -21,21 +21,36 @@ class CalendarTool implements AgentTool {
     FunctionDeclaration(
       'create_calendar_event',
       'Create an event in the native device calendar',
-      Schema(SchemaType.object, properties: {
-        'title':       Schema(SchemaType.string),
-        'startDate':   Schema(SchemaType.string, description: 'ISO 8601 datetime'),
-        'endDate':     Schema(SchemaType.string, description: 'ISO 8601 datetime'),
-        'description': Schema(SchemaType.string),
-        'location':    Schema(SchemaType.string),
-      }, requiredProperties: ['title', 'startDate', 'endDate']),
+      Schema(
+        SchemaType.object,
+        properties: {
+          'title': Schema(SchemaType.string),
+          'startDate': Schema(
+            SchemaType.string,
+            description: 'ISO 8601 datetime',
+          ),
+          'endDate': Schema(
+            SchemaType.string,
+            description: 'ISO 8601 datetime',
+          ),
+          'description': Schema(SchemaType.string),
+          'location': Schema(SchemaType.string),
+        },
+        requiredProperties: ['title', 'startDate', 'endDate'],
+      ),
     ),
     FunctionDeclaration(
       'get_upcoming_events',
       'List upcoming calendar events in the next N days',
-      Schema(SchemaType.object, properties: {
-        'daysAhead': Schema(SchemaType.integer,
-            description: 'How many days ahead to look, default 7'),
-      }),
+      Schema(
+        SchemaType.object,
+        properties: {
+          'daysAhead': Schema(
+            SchemaType.integer,
+            description: 'How many days ahead to look, default 7',
+          ),
+        },
+      ),
     ),
   ];
 
@@ -50,7 +65,9 @@ class CalendarTool implements AgentTool {
       debugPrint('[CalendarTool] hasPermissions: ${hasResult.data}');
       if (hasResult.data != true) {
         final reqResult = await _plugin.requestPermissions();
-        debugPrint('[CalendarTool] requestPermissions: ${reqResult.data}, errors: ${reqResult.errors}');
+        debugPrint(
+          '[CalendarTool] requestPermissions: ${reqResult.data}, errors: ${reqResult.errors}',
+        );
         if (reqResult.data != true) return false;
       }
       _permissionsGranted = true;
@@ -82,16 +99,22 @@ class CalendarTool implements AgentTool {
       case 'create_calendar_event':
         try {
           final calsResult = await _plugin.retrieveCalendars();
-          debugPrint('[CalendarTool] retrieveCalendars isSuccess: ${calsResult.isSuccess}, errors: ${calsResult.errors}');
+          debugPrint(
+            '[CalendarTool] retrieveCalendars isSuccess: ${calsResult.isSuccess}, errors: ${calsResult.errors}',
+          );
 
-          final allCals = calsResult.data ?? [];
+          final allCals = calsResult.data?.toList() ?? <Calendar>[];
           debugPrint('[CalendarTool] Total calendars: ${allCals.length}');
           for (final c in allCals) {
-            debugPrint('[CalendarTool]   - "${c.name}" id=${c.id} isReadOnly=${c.isReadOnly}');
+            debugPrint(
+              '[CalendarTool]   - "${c.name}" id=${c.id} isReadOnly=${c.isReadOnly}',
+            );
           }
 
           // Prefer writable calendars; fall back to all if none found
-          var writableCals = allCals.where((c) => c.isReadOnly == false).toList();
+          var writableCals = allCals
+              .where((c) => c.isReadOnly == false)
+              .toList();
           if (writableCals.isEmpty) writableCals = allCals;
           if (writableCals.isEmpty) {
             return 'No calendars found on device. Please open your Calendar app and ensure at least one calendar is configured.';
@@ -103,36 +126,38 @@ class CalendarTool implements AgentTool {
             selectedCal = writableCals.firstWhere((c) {
               final type = c.accountType?.toLowerCase() ?? '';
               final name = c.accountName?.toLowerCase() ?? '';
-              final typeStr = type is String ? type : '';
-              final nameStr = name is String ? name : '';
-              return typeStr.contains('com.google') || nameStr.contains('@gmail.com');
+              return type.contains('com.google') || name.contains('@gmail.com');
             });
           } catch (_) {
             selectedCal = null;
           }
           selectedCal ??= writableCals.first;
 
-          final calId = selectedCal!.id!;
+          final calId = selectedCal.id!;
           debugPrint('[CalendarTool] Using calendar id=$calId');
 
           final start = DateTime.parse(params['startDate'] as String);
-          final end   = DateTime.parse(params['endDate']   as String);
+          final end = DateTime.parse(params['endDate'] as String);
 
           final event = Event(calId)
-            ..title       = params['title'] as String
-            ..start       = tz.TZDateTime.from(start, tz.local)
-            ..end         = tz.TZDateTime.from(end,   tz.local)
+            ..title = params['title'] as String
+            ..start = tz.TZDateTime.from(start, tz.local)
+            ..end = tz.TZDateTime.from(end, tz.local)
             ..description = params['description'] as String? ?? ''
-            ..location    = params['location']    as String? ?? '';
+            ..location = params['location'] as String? ?? '';
 
           final result = await _plugin.createOrUpdateEvent(event);
-          debugPrint('[CalendarTool] createOrUpdateEvent isSuccess=${result?.isSuccess} data=${result?.data} errors=${result?.errors}');
+          debugPrint(
+            '[CalendarTool] createOrUpdateEvent isSuccess=${result?.isSuccess} data=${result?.data} errors=${result?.errors}',
+          );
 
           if (result?.isSuccess == true && result!.data != null) {
             return "✅ '${params['title']}' added to your calendar for ${start.toLocal()}.";
           }
 
-          final errMsgs = result?.errors.map((e) => e.errorMessage).join(', ') ?? 'Unknown error';
+          final errMsgs =
+              result?.errors.map((e) => e.errorMessage).join(', ') ??
+              'Unknown error';
           return 'Event creation failed: $errMsgs';
         } catch (e, st) {
           debugPrint('[CalendarTool] create error: $e\n$st');
@@ -142,11 +167,11 @@ class CalendarTool implements AgentTool {
       case 'get_upcoming_events':
         try {
           final days = (params['daysAhead'] as int?) ?? 7;
-          final now  = DateTime.now();
-          final end  = now.add(Duration(days: days));
+          final now = DateTime.now();
+          final end = now.add(Duration(days: days));
 
           final calsResult = await _plugin.retrieveCalendars();
-          final calendars  = calsResult.data ?? [];
+          final calendars = calsResult.data?.toList() ?? <Calendar>[];
           if (calendars.isEmpty) return 'No calendars found.';
 
           final buffer = StringBuffer();
@@ -156,7 +181,9 @@ class CalendarTool implements AgentTool {
               RetrieveEventsParams(startDate: now, endDate: end),
             );
             for (final e in eventsResult.data ?? []) {
-              buffer.writeln('- ${e.title} | ${e.start?.toLocal()} → ${e.end?.toLocal()}');
+              buffer.writeln(
+                '- ${e.title} | ${e.start?.toLocal()} → ${e.end?.toLocal()}',
+              );
             }
           }
           return buffer.isEmpty

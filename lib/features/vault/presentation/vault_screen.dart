@@ -319,7 +319,8 @@ class _DocumentTile extends ConsumerWidget {
 
   Future<void> _viewDocument(BuildContext context, DocumentItem doc) async {
     final auth = LocalAuthentication();
-    final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+    final canCheck =
+        await auth.canCheckBiometrics || await auth.isDeviceSupported();
 
     bool authenticated = false;
     if (canCheck) {
@@ -342,9 +343,9 @@ class _DocumentTile extends ConsumerWidget {
     // Read the content
     String content;
     try {
-      content = await ProviderScope.containerOf(context)
-          .read(documentRepositoryProvider)
-          .readDocumentContent(doc.filePath);
+      content = await ProviderScope.containerOf(
+        context,
+      ).read(documentRepositoryProvider).readDocumentContent(doc.filePath);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

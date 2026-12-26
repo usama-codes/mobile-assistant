@@ -18,12 +18,16 @@ class ExpenseTool implements AgentTool {
     FunctionDeclaration(
       'log_expense',
       'Log an expense to the database',
-      Schema(SchemaType.object, properties: {
-        'amount': Schema(SchemaType.number),
-        'vendor': Schema(SchemaType.string),
-        'date': Schema(SchemaType.string, description: 'ISO 8601 date'),
-        'category': Schema(SchemaType.string),
-      }, requiredProperties: ['amount', 'vendor', 'date', 'category']),
+      Schema(
+        SchemaType.object,
+        properties: {
+          'amount': Schema(SchemaType.number),
+          'vendor': Schema(SchemaType.string),
+          'date': Schema(SchemaType.string, description: 'ISO 8601 date'),
+          'category': Schema(SchemaType.string),
+        },
+        requiredProperties: ['amount', 'vendor', 'date', 'category'],
+      ),
     ),
     FunctionDeclaration(
       'get_expenses',
@@ -50,7 +54,11 @@ class ExpenseTool implements AgentTool {
     } else if (action == 'get_expenses') {
       final items = await _repo.getAllExpenses();
       if (items.isEmpty) return 'No expenses found.';
-      return items.map((e) => '- \${e.amount} at ${e.vendor} on ${e.date} (${e.category})').join('\n');
+      return items
+          .map(
+            (e) => '- \${e.amount} at ${e.vendor} on ${e.date} (${e.category})',
+          )
+          .join('\n');
     }
     return 'Unknown action: $action';
   }

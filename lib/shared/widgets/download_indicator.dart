@@ -56,7 +56,9 @@ class DownloadIndicator extends StatelessWidget {
   }
 
   Widget _buildMediumIndicator(ThemeData theme) {
-    final downloadedGB = totalSizeGB != null ? (totalSizeGB! * progress / 100) : 0.0;
+    final downloadedGB = totalSizeGB != null
+        ? (totalSizeGB! * progress / 100)
+        : 0.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -83,7 +85,9 @@ class DownloadIndicator extends StatelessWidget {
                 child: CircularProgressIndicator(
                   value: progress > 0 ? progress / 100 : null,
                   strokeWidth: 3,
-                  backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
+                  backgroundColor: theme.colorScheme.primary.withValues(
+                    alpha: 0.2,
+                  ),
                 ),
               ),
               // Percentage text
@@ -125,7 +129,9 @@ class DownloadIndicator extends StatelessWidget {
   }
 
   Widget _buildLargeIndicator(ThemeData theme) {
-    final downloadedGB = totalSizeGB != null ? (totalSizeGB! * progress / 100) : 0.0;
+    final downloadedGB = totalSizeGB != null
+        ? (totalSizeGB! * progress / 100)
+        : 0.0;
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -184,7 +190,9 @@ class DownloadIndicator extends StatelessWidget {
                   child: CircularProgressIndicator(
                     value: progress > 0 ? progress / 100 : null,
                     strokeWidth: 4,
-                    backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
+                    backgroundColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.15,
+                    ),
                     strokeCap: StrokeCap.round,
                   ),
                 ),
@@ -220,7 +228,9 @@ class DownloadIndicator extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress > 0 ? progress / 100 : null,
               minHeight: 6,
-              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
+              backgroundColor: theme.colorScheme.primary.withValues(
+                alpha: 0.15,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -241,7 +251,9 @@ class DownloadIndicator extends StatelessWidget {
                   '${downloadedGB.toStringAsFixed(2)} / ${totalSizeGB!.toStringAsFixed(2)} GB',
                   style: TextStyle(
                     fontSize: 13,
-                    color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.8),
+                    color: theme.textTheme.bodySmall?.color?.withValues(
+                      alpha: 0.8,
+                    ),
                     fontWeight: FontWeight.w500,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

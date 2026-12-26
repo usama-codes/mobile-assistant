@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/services/profile_service.dart';
 import 'package:mobile_assistant/features/lock/presentation/screens/lock_screen.dart';
@@ -24,12 +23,6 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
   bool _isLoading = false;
 
   @override
-  void initState() {
-    super.initState();
-    _apiKeyController.text = dotenv.env['GEMINI_API_KEY'] ?? '';
-  }
-
-  @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
@@ -51,13 +44,10 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
     );
 
     await ProfileService.instance.saveProfile(profile);
-    
-    // Set the API key in current session/dotenv map so it works right away
-    dotenv.env['GEMINI_API_KEY'] = profile.apiKey;
-
     final settings = await ref.read(settingsProvider.future);
-    final onboardingComplete = await ProfileService.instance.isOnboardingComplete();
-    
+    final onboardingComplete = await ProfileService.instance
+        .isOnboardingComplete();
+
     if (!mounted) return;
 
     if (InferenceService.instance.isLocalModelLoaded || onboardingComplete) {
@@ -92,7 +82,11 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 20),
-                Icon(Icons.person_outline, size: 80, color: theme.colorScheme.primary),
+                Icon(
+                  Icons.person_outline,
+                  size: 80,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(height: 24),
                 Text(
                   'Welcome to Mobile Assistant',
@@ -110,7 +104,9 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.5,
-                    color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+                    color: theme.textTheme.bodyMedium?.color?.withValues(
+                      alpha: 0.8,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -118,37 +114,46 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
                   controller: _nameController,
                   decoration: InputDecoration(
                     labelText: 'Full Name',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     prefixIcon: const Icon(Icons.person),
                   ),
-                  validator: (value) => value == null || value.isEmpty ? 'Please enter your name' : null,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Please enter your name'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
-                    labelText: 'Email Address',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    labelText: 'Email (optional)',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     prefixIcon: const Icon(Icons.email),
                   ),
-                  validator: (value) => value == null || value.isEmpty ? 'Please enter your email' : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _apiKeyController,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: 'Gemini API Key',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    labelText: 'Gemini API key (optional)',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     prefixIcon: const Icon(Icons.vpn_key),
                   ),
-                  validator: (value) => value == null || value.isEmpty ? 'Please enter your Gemini API Key' : null,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Your API key is stored securely on your device.',
-                  style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
+                  'A free key from Google AI Studio enables cloud replies. Without one, download the on-device model. The key stays on your device.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.textTheme.bodySmall?.color,
+                  ),
                 ),
                 const SizedBox(height: 40),
                 ElevatedButton(
@@ -161,12 +166,22 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
                     foregroundColor: theme.colorScheme.onPrimary,
                   ),
                   onPressed: _isLoading ? null : _saveAndContinue,
-                  child: _isLoading 
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text(
-                        'Save & Continue',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Save & Continue',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ],
             ),

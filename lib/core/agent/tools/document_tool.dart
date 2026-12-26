@@ -165,7 +165,7 @@ class DocumentTool implements AgentTool {
           final chunkEmb = await EmbeddingService.getEmbedding(plainChunk);
           var chunkToSave = plainChunk;
           if (isSensitive) {
-             chunkToSave = await VaultService.instance.encrypt(chunkToSave);
+            chunkToSave = await VaultService.instance.encrypt(chunkToSave);
           }
           await db.insert('document_chunks', {
             'documentId': docId,
@@ -251,10 +251,12 @@ class DocumentTool implements AgentTool {
 
         // PRIVACY BOUNDARY: document content is processed entirely on-device
         // by the local Gemma model — never sent to a cloud API.
-        const systemInstruction = 'You are an expert NLP processor. '
+        const systemInstruction =
+            'You are an expert NLP processor. '
             'Perform the requested operation on the provided document content '
             'and return only the result, nothing else.';
-        final prompt = '''
+        final prompt =
+            '''
 Perform the following operation on the provided document content: $operation
 ${language != null ? 'Target language: $language\n' : ''}
 DOCUMENT TITLE: ${doc['title']}
@@ -358,14 +360,17 @@ $content
     if (keyword.isEmpty) return '';
 
     final results = await db.query('documents');
-    final matches = results.where((doc) {
-      final t = doc['title'].toString().toLowerCase();
-      final tags = doc['tags'].toString().toLowerCase();
-      final folder = doc['folder'].toString().toLowerCase();
-      return t.contains(keyword) ||
-          tags.contains(keyword) ||
-          folder.contains(keyword);
-    }).take(3).toList();
+    final matches = results
+        .where((doc) {
+          final t = doc['title'].toString().toLowerCase();
+          final tags = doc['tags'].toString().toLowerCase();
+          final folder = doc['folder'].toString().toLowerCase();
+          return t.contains(keyword) ||
+              tags.contains(keyword) ||
+              folder.contains(keyword);
+        })
+        .take(3)
+        .toList();
 
     if (matches.isEmpty) return '';
 
@@ -393,12 +398,18 @@ $content
     return excerpts.isEmpty ? '' : excerpts.join('\n\n');
   }
 
-  List<String> _chunkText(String text, {int chunkSize = 1000, int overlap = 100}) {
+  List<String> _chunkText(
+    String text, {
+    int chunkSize = 1000,
+    int overlap = 100,
+  }) {
     if (text.isEmpty) return [];
     final chunks = <String>[];
     int start = 0;
     while (start < text.length) {
-      final end = (start + chunkSize < text.length) ? start + chunkSize : text.length;
+      final end = (start + chunkSize < text.length)
+          ? start + chunkSize
+          : text.length;
       chunks.add(text.substring(start, end));
       if (end == text.length) break;
       start = end - overlap;

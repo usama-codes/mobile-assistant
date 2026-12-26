@@ -1,4 +1,4 @@
-package com.example.mobile_assistant
+package io.github.usamacodes.assistant
 
 import android.accounts.AccountManager
 import android.content.Intent

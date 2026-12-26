@@ -1,40 +1,48 @@
 # Mobile Assistant
 
-A privacy-first Flutter AI assistant with encrypted local storage, long-term memory, task management, OCR, and biometric authentication.
+A Flutter assistant for Android: chat, tasks, expenses, documents and memory, stored on your phone, with a model that can run on the device.
 
-## Features
+## What it does
 
-- AI Chat Assistant (Google Gemini)
-- Multi-session conversations
-- Automatic chat titles
-- Agent reasoning pipeline
-- OCR from images
-- Smart task management
-- Priority & deadline sorting
-- Encrypted document storage
-- Encrypted long-term memory
-- SQLite local database
-- Biometric authentication
-- Secure keystore/keychain storage
-- Light, Dark & System themes
-- Encrypted ZIP backups
-- Local data cleanup
+- Chat by text or voice, with replies read aloud
+- Creates tasks, calendar events, expenses and notes from what you say
+- Reads text from photos (OCR) and from PDF files
+- Encrypted vault and long-term memory
+- Biometric app lock and encrypted backups
+- English and Urdu
 
-## Tech Stack
+## Where your data goes
 
-- Flutter
-- Dart
-- MVVM Architecture
-- Google Gemini API
-- SQLite
-- flutter_secure_storage
-- local_auth
-- Cryptography
-- OCR
+Your data is stored on the phone. How replies are generated depends on the mode you choose:
 
-## Privacy
+| Mode | What leaves the phone |
+| --- | --- |
+| On-device (Gemma, about 1.35 GB download) | Nothing |
+| Cloud or hybrid (your own Gemini API key) | Messages, and the context sent with them, go to Google |
 
-- Local-first
-- On-device encryption
-- Secure biometric lock
-- No cloud dependency
+Google's free tier may use what you send to improve its products. Use on-device mode for anything sensitive.
+
+## Cost
+
+Free. The app has no server and no subscription. Cloud replies use a key you create for free in [Google AI Studio](https://aistudio.google.com/apikey), within Google's free limits.
+
+## Build
+
+Needs Flutter (stable) and JDK 17.
+
+```sh
+flutter pub get
+flutter test
+flutter build apk --release --target-platform android-arm64
+```
+
+To sign a release, create `android/key.properties` (never commit it):
+
+```properties
+storeFile=/absolute/path/to/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Without it the build is signed with the debug key.

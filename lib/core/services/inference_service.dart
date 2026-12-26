@@ -96,7 +96,10 @@ class InferenceService {
       final chat = await model.createChat();
       try {
         await chat.addQueryChunk(
-          Message(text: 'System instruction: $systemInstruction\n\n$prompt', isUser: true),
+          Message(
+            text: 'System instruction: $systemInstruction\n\n$prompt',
+            isUser: true,
+          ),
         );
         final response = await chat.generateChatResponse();
         if (response is TextResponse) {

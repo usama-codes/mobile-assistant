@@ -20,12 +20,11 @@ class VoiceState {
     MicStatus? status,
     String? transcript,
     String? lastError,
-  }) =>
-      VoiceState(
-        status: status ?? this.status,
-        transcript: transcript ?? this.transcript,
-        lastError: lastError,
-      );
+  }) => VoiceState(
+    status: status ?? this.status,
+    transcript: transcript ?? this.transcript,
+    lastError: lastError,
+  );
 }
 
 class VoiceNotifier extends Notifier<VoiceState> {
@@ -67,5 +66,6 @@ class VoiceNotifier extends Notifier<VoiceState> {
   }
 }
 
-final voiceNotifierProvider =
-    NotifierProvider<VoiceNotifier, VoiceState>(VoiceNotifier.new);
+final voiceNotifierProvider = NotifierProvider<VoiceNotifier, VoiceState>(
+  VoiceNotifier.new,
+);

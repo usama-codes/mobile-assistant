@@ -3,7 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:mobile_assistant/core/services/profile_service.dart';
 import 'package:google_generative_ai/google_generative_ai.dart'
     as gen_ai
     show ChatSession;
@@ -108,10 +108,10 @@ class ChatNotifier extends _$ChatNotifier {
 
   Future<void> _init() async {
     final sessions = await _repository.getSessions();
-    
+
     var current = ChatSession(title: 'New Chat', createdAt: DateTime.now());
     current = await _repository.insertSession(current);
-    
+
     final allSessions = [current, ...sessions];
 
     state = state.copyWith(
@@ -121,7 +121,6 @@ class ChatNotifier extends _$ChatNotifier {
       currentPlan: [],
     );
   }
-
 
   void setError(String err) {
     state = state.copyWith(modelError: err);
@@ -162,7 +161,8 @@ class ChatNotifier extends _$ChatNotifier {
     if (title == null || title.trim().isEmpty) return null;
 
     final start = _parseDateArg(args['startDate']);
-    final end = _parseDateArg(args['endDate']) ??
+    final end =
+        _parseDateArg(args['endDate']) ??
         (start?.add(const Duration(hours: 1)));
     return ActionProposal(
       action: call.name,
@@ -265,12 +265,12 @@ class ChatNotifier extends _$ChatNotifier {
       return;
     }
     try {
-      final apiKey = dotenv.env['GEMINI_API_KEY'];
+      final apiKey = (await ProfileService.instance.getProfile())?.apiKey;
       if (apiKey == null || apiKey.isEmpty) return;
       final fallbackModels = [
-        'gemini-2.5-flash',
-        'gemini-2.0-flash',
-        'gemini-2.5-flash-lite-preview-06-17',
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-flash-latest',
       ];
       GenerateContentResponse? response;
 
@@ -357,10 +357,10 @@ class ChatNotifier extends _$ChatNotifier {
         return;
       }
 
-      final apiKey = dotenv.env['GEMINI_API_KEY'];
+      final apiKey = (await ProfileService.instance.getProfile())?.apiKey;
       if (!isLocalOnly && (apiKey == null || apiKey.isEmpty)) {
         setError(
-          'API Key not found. Add your GEMINI_API_KEY to the .env file.',
+          'Add your Gemini API key in Settings to use cloud replies.',
         );
         return;
       }
@@ -426,9 +426,9 @@ $documentContext
 ''';
 
       final fallbackModels = [
-        'gemini-2.5-flash',
-        'gemini-2.0-flash',
-        'gemini-2.5-flash-lite-preview-06-17',
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-flash-latest',
       ];
       InferenceResponse? inferenceResponse;
       gen_ai.ChatSession? aiChatSession;
@@ -610,7 +610,8 @@ $documentContext
 
               final gateUpdated = List<AgentStep>.from(state.currentPlan);
               gateUpdated.last.isCompleted = true;
-              gateUpdated.last.result = gateResult['result']?.toString() ??
+              gateUpdated.last.result =
+                  gateResult['result']?.toString() ??
                   gateResult['error']?.toString();
               state = state.copyWith(currentPlan: gateUpdated);
 
