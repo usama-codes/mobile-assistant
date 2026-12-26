@@ -38,8 +38,7 @@ void main() {
       await tester.pumpWidget(_buildApp([]));
       await tester.pumpAndSettle();
 
-      // Empty state shows 'Nothing due' (not 'No tasks yet')
-      expect(find.text('Nothing due'), findsOneWidget);
+      expect(find.text('No tasks yet'), findsOneWidget);
     });
 
     testWidgets('renders a list of tasks', (tester) async {
@@ -56,8 +55,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Mock Task 1'), findsOneWidget);
-      // Tasks are grouped under 'Today', 'This Week', or 'Later'
-      expect(find.text('Later'), findsOneWidget);
+      expect(find.text('LATER'), findsOneWidget);
     });
   });
 }

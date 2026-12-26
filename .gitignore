@@ -123,3 +123,4 @@ app.*.symbols
 .env.*
 .idea/
 .env
+.impeccable/

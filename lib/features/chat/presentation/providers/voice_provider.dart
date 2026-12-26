@@ -34,7 +34,7 @@ class VoiceNotifier extends Notifier<VoiceState> {
   /// Attempts to start listening. Returns the status reason for
   /// callers that need to show feedback.
   Future<String> startListening() async {
-    final started = VoiceService.instance.startListening(
+    final started = await VoiceService.instance.startListening(
       (t) => state = state.copyWith(transcript: t),
       onAutoStop: _handleAutoStop,
     );

@@ -8,19 +8,20 @@ import 'package:mobile_assistant/shared/models/task_item.dart';
 import 'package:mobile_assistant/shared/widgets/empty_state.dart';
 import 'package:mobile_assistant/shared/widgets/skeleton_loader.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Recurrence options
-// ─────────────────────────────────────────────────────────────────────────────
-
-const List<Map<String, String?>> _recurrenceOptions = [
-  {'rule': null, 'label': 'None'},
-  {'rule': 'FREQ=DAILY', 'label': 'Daily'},
-  {'rule': 'FREQ=WEEKLY', 'label': 'Weekly'},
-  {'rule': 'FREQ=MONTHLY', 'label': 'Monthly'},
+const List<(String?, String)> _repeatOptions = [
+  (null, 'Never'),
+  ('FREQ=DAILY', 'Daily'),
+  ('FREQ=WEEKLY', 'Weekly'),
+  ('FREQ=MONTHLY', 'Monthly'),
 ];
 
-// ─────────────────────────────────────────────────────────────────────────────
-// TasksScreen
+String _priorityLabel(Priority p) => switch (p) {
+  Priority.low => 'Low',
+  Priority.medium => 'Normal',
+  Priority.high => 'High',
+  Priority.critical => 'Urgent',
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 class TasksScreen extends ConsumerWidget {
@@ -29,68 +30,55 @@ class TasksScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(tasksNotifierProvider);
+    final open = async.value?.where((t) => !t.completed).length;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        title: Text('Tasks', style: Theme.of(context).textTheme.titleLarge),
-        actions: [
-          IconButton(
-            icon: Icon(
-              Icons.filter_list_rounded,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            tooltip: 'Filter',
-            onPressed: () {
-              /* Phase 2 */
-            },
-          ),
-        ],
+        toolbarHeight: 64,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Tasks'),
+            if (open != null)
+              Text(
+                open == 0 ? 'All done' : '$open open',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
+        ),
       ),
       body: async.when(
         loading: () => ListView.builder(
           itemCount: 5,
           itemBuilder: (_, _) => const TaskRowSkeleton(),
         ),
-        error: (e, _) => Center(
-          child: Text(
-            'Error: $e',
-            style: const TextStyle(color: AppTheme.priorityCritical),
-          ),
+        error: (e, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Tasks could not be loaded',
+          subtitle: '$e',
         ),
         data: (tasks) => tasks.isEmpty
             ? EmptyState(
                 icon: Icons.check_box_outlined,
-                title: 'Nothing due',
-                subtitle: 'Add your first task below',
-                actionLabel: 'Add task',
-                onAction: () => _showAddSheet(context, ref),
+                title: 'No tasks yet',
+                subtitle:
+                    'Add one here, or tell the assistant something like '
+                    '"remind me to call the bank tomorrow".',
+                actionLabel: 'New task',
+                onAction: () => _showTaskSheet(context, ref, null),
               )
             : _TaskList(tasks: tasks),
       ),
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 80.0),
-        child: FloatingActionButton(
-          backgroundColor: AppTheme.accent,
-          foregroundColor: Theme.of(context).scaffoldBackgroundColor,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusL),
-          ),
-          onPressed: () => _showAddSheet(context, ref),
-          child: const Icon(Icons.add_rounded),
-        ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showTaskSheet(context, ref, null),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('New task'),
       ),
-      extendBody: true,
     );
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Task list grouped by proximity
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _TaskList extends StatelessWidget {
@@ -103,29 +91,50 @@ class _TaskList extends StatelessWidget {
     final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
     final weekEnd = todayEnd.add(const Duration(days: 6));
 
-    final today = tasks.where((t) => !t.dueDate.isAfter(todayEnd)).toList();
-    final thisWeek = tasks
-        .where(
-          (t) => t.dueDate.isAfter(todayEnd) && !t.dueDate.isAfter(weekEnd),
-        )
-        .toList();
-    final later = tasks.where((t) => t.dueDate.isAfter(weekEnd)).toList();
+    final open = tasks.where((t) => !t.completed).toList()
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    final done = tasks.where((t) => t.completed).toList();
+
+    final groups = <(String, List<TaskItem>)>[
+      ('Overdue', open.where((t) => t.dueDate.isBefore(now)).toList()),
+      (
+        'Today',
+        open
+            .where(
+              (t) => !t.dueDate.isBefore(now) && !t.dueDate.isAfter(todayEnd),
+            )
+            .toList(),
+      ),
+      (
+        'This week',
+        open
+            .where(
+              (t) => t.dueDate.isAfter(todayEnd) && !t.dueDate.isAfter(weekEnd),
+            )
+            .toList(),
+      ),
+      ('Later', open.where((t) => t.dueDate.isAfter(weekEnd)).toList()),
+      ('Done', done),
+    ];
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 140),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
       children: [
-        if (today.isNotEmpty) ...[
-          _GroupHeader(label: 'Today', count: today.length),
-          ...today.map((t) => _TaskRow(task: t)),
-        ],
-        if (thisWeek.isNotEmpty) ...[
-          _GroupHeader(label: 'This Week', count: thisWeek.length),
-          ...thisWeek.map((t) => _TaskRow(task: t)),
-        ],
-        if (later.isNotEmpty) ...[
-          _GroupHeader(label: 'Later', count: later.length),
-          ...later.map((t) => _TaskRow(task: t)),
-        ],
+        for (final (label, items) in groups)
+          if (items.isNotEmpty) ...[
+            _GroupHeader(label: label, count: items.length),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final (i, t) in items.indexed) ...[
+                    if (i > 0) const Divider(indent: 52),
+                    _TaskRow(key: ValueKey(t.id ?? t.title), task: t),
+                  ],
+                ],
+              ),
+            ),
+          ],
       ],
     );
   }
@@ -138,249 +147,204 @@ class _GroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = AppTheme.typedKey(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
       child: Row(
         children: [
           Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
-            ),
+            label.toUpperCase(),
+            style: label == 'Overdue'
+                ? style.copyWith(color: Specimen.of(context).critical)
+                : style,
           ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-            ),
-            child: Text(
-              '$count',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
+          const Spacer(),
+          Text('$count', style: style.copyWith(fontFeatures: AppTheme.tabular)),
         ],
       ),
     );
   }
 }
 
-class _TaskRow extends ConsumerStatefulWidget {
-  const _TaskRow({required this.task});
-  final TaskItem task;
-
-  @override
-  ConsumerState<_TaskRow> createState() => _TaskRowState();
-}
-
-class _TaskRowState extends ConsumerState<_TaskRow> {
-  bool _expanded = false;
-
-  bool get _isOverdue => widget.task.dueDate.isBefore(DateTime.now());
-
-  String _dueLabel() {
-    final taskDueDate = widget.task.dueDate;
-    final now = DateTime.now();
-
-    if (taskDueDate.year == now.year &&
-        taskDueDate.month == now.month &&
-        taskDueDate.day == now.day) {
-      return DateFormat('HH:mm').format(taskDueDate);
-    }
-
-    if (taskDueDate.isBefore(now)) return 'Overdue';
-    return DateFormat('MMM d').format(taskDueDate);
-  }
+/// Square mark: hollow while open, filled with a check once done.
+class _Mark extends StatelessWidget {
+  const _Mark({required this.done, required this.onTap, required this.label});
+  final bool done;
+  final VoidCallback onTap;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final task = widget.task;
-    final priorityColor = AppTheme.priorityColor(task.priority);
-    final cardBg = Theme.of(context).cardColor;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusM),
-        child: Material(
-          color: cardBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusM),
-            side: BorderSide(color: Theme.of(context).colorScheme.outline),
-          ),
-          child: Stack(
-            children: [
-              // Priority left accent bar
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                child: Container(width: 3, color: priorityColor),
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      checked: done,
+      label: label,
+      button: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: done ? ink : Colors.transparent,
+                border: Border.all(color: ink, width: 1.5),
+                borderRadius: BorderRadius.circular(3),
               ),
-              InkWell(
-                onTap: () => setState(() => _expanded = !_expanded),
+              child: done
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.surface,
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskRow extends ConsumerWidget {
+  const _TaskRow({required this.task, super.key});
+  final TaskItem task;
+
+  String _due(DateTime d) {
+    final now = DateTime.now();
+    final sameDay =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    if (sameDay) return DateFormat('HH:mm').format(d);
+    if (d.year == now.year) return DateFormat('d MMM').format(d);
+    return DateFormat('d MMM yy').format(d);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final sp = Specimen.of(context);
+    final overdue = !task.completed && task.dueDate.isBefore(DateTime.now());
+    final flagged =
+        task.priority == Priority.high || task.priority == Priority.critical;
+
+    final meta = <String>[
+      if (task.description.isNotEmpty) task.description.split('\n').first,
+      if (task.isRecurring) task.recurrenceLabel,
+    ];
+
+    return Dismissible(
+      key: ValueKey('dismiss-${task.id ?? task.title}'),
+      direction: DismissDirection.endToStart,
+      background: ColoredBox(
+        color: cs.errorContainer,
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 24),
+            child: Icon(
+              Icons.delete_outline_rounded,
+              color: cs.onErrorContainer,
+            ),
+          ),
+        ),
+      ),
+      onDismissed: (_) {
+        if (task.id == null) return;
+        final notifier = ref.read(tasksNotifierProvider.notifier);
+        notifier.deleteTask(task.id!);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Deleted "${task.title}"'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => notifier.createTask(
+                  title: task.title,
+                  description: task.description,
+                  dueDate: task.dueDate,
+                  completed: task.completed,
+                  priority: task.priority,
+                  recurrenceRule: task.recurrenceRule,
+                ),
+              ),
+            ),
+          );
+      },
+      child: InkWell(
+        onTap: () => _showTaskSheet(context, ref, task),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 16),
+          child: Row(
+            children: [
+              _Mark(
+                done: task.completed,
+                label: task.completed ? 'Mark as not done' : 'Mark as done',
+                onTap: () =>
+                    ref.read(tasksNotifierProvider.notifier).toggleTask(task),
+              ),
+              Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(17, 12, 14, 12),
-                  child: DefaultTextStyle(
-                    style: TextStyle(color: onSurface),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Row 1: checkbox + title + recurring icon + time badge
-                        Row(
-                          children: [
-                            // Completion checkbox
-                            GestureDetector(
-                              onTap: () => ref
-                                  .read(tasksNotifierProvider.notifier)
-                                  .toggleTask(task),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                width: 22,
-                                height: 22,
-                                decoration: BoxDecoration(
-                                  color: task.completed
-                                      ? AppTheme.accent
-                                      : Colors.transparent,
-                                  border: Border.all(
-                                    color: task.completed
-                                        ? AppTheme.accent
-                                        : Theme.of(context).colorScheme.outline,
-                                    width: 1.5,
-                                  ),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: task.completed
-                                    ? Icon(
-                                        Icons.check_rounded,
-                                        size: 14,
-                                        color: Theme.of(
-                                          context,
-                                        ).scaffoldBackgroundColor,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-
-                            // Title
-                            Expanded(
-                              child: Text(
-                                task.title,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  decoration: task.completed
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  color: task.completed
-                                      ? Theme.of(context).disabledColor
-                                      : onSurface,
-                                ),
-                                maxLines: _expanded ? null : 1,
-                                overflow: _expanded
-                                    ? null
-                                    : TextOverflow.ellipsis,
-                              ),
-                            ),
-
-                            // Recurring icon
-                            if (task.isRecurring)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: Tooltip(
-                                  message: task.recurrenceLabel,
-                                  child: Icon(
-                                    Icons.repeat_rounded,
-                                    size: 14,
-                                    color: onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-
-                            // Due time badge
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _isOverdue
-                                      ? AppTheme.priorityCritical.withValues(
-                                          alpha: 0.15,
-                                        )
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.radiusPill,
-                                  ),
-                                ),
-                                child: Text(
-                                  _dueLabel(),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    color: _isOverdue
-                                        ? AppTheme.priorityCritical
-                                        : onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        style: t.bodyLarge!.copyWith(
+                          fontWeight: FontWeight.w600,
+                          decoration: task.completed
+                              ? TextDecoration.lineThrough
+                              : null,
+                          color: task.completed ? cs.onSurfaceVariant : null,
                         ),
-
-                        // Expanded: description + actions
-                        if (_expanded && task.description.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            task.description,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                        if (_expanded) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              _ActionBtn(
-                                icon: Icons.edit_outlined,
-                                label: 'Edit',
-                                onTap: () => _showEditSheet(context, ref, task),
-                              ),
-                              const SizedBox(width: 8),
-                              _ActionBtn(
-                                icon: Icons.delete_outline_rounded,
-                                label: 'Delete',
-                                color: AppTheme.priorityCritical,
-                                onTap: () {
-                                  if (task.id != null) {
-                                    ref
-                                        .read(tasksNotifierProvider.notifier)
-                                        .deleteTask(task.id!);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (meta.isNotEmpty)
+                        Text(
+                          meta.join(' · '),
+                          style: t.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
                 ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _due(task.dueDate),
+                    style: t.labelLarge!.copyWith(
+                      fontFeatures: AppTheme.tabular,
+                      color: overdue
+                          ? sp.critical
+                          : task.completed
+                          ? cs.onSurfaceVariant
+                          : null,
+                    ),
+                  ),
+                  if (flagged && !task.completed)
+                    Text(
+                      _priorityLabel(task.priority).toUpperCase(),
+                      style: AppTheme.typedKey(context).copyWith(
+                        color: AppTheme.priorityColor(context, task.priority),
+                        height: 1.4,
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
@@ -390,61 +354,9 @@ class _TaskRowState extends ConsumerState<_TaskRow> {
   }
 }
 
-class _ActionBtn extends StatelessWidget {
-  const _ActionBtn({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: c.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppTheme.radiusS),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: c),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: c,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
-// Add / Edit Bottom Sheet
+// Add / edit sheet
 // ─────────────────────────────────────────────────────────────────────────────
-
-Future<void> _showAddSheet(BuildContext context, WidgetRef ref) =>
-    _showTaskSheet(context, ref, null);
-
-Future<void> _showEditSheet(
-  BuildContext context,
-  WidgetRef ref,
-  TaskItem task,
-) => _showTaskSheet(context, ref, task);
 
 Future<void> _showTaskSheet(
   BuildContext context,
@@ -460,392 +372,191 @@ Future<void> _showTaskSheet(
           .copyWith(second: 0, millisecond: 0);
   var priority = existing?.priority ?? Priority.medium;
   var recurrenceRule = existing?.recurrenceRule;
-  var showMore =
-      existing != null &&
-      (existing.description.isNotEmpty ||
-          existing.recurrenceRule != null ||
-          existing.priority != Priority.medium);
+  String? titleError;
 
-  await showModalBottomSheet(
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppTheme.radiusL),
-      ),
-    ),
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSt) => SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+      builder: (ctx, setSt) {
+        final t = Theme.of(ctx).textTheme;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            0,
+            24,
+            MediaQuery.viewInsetsOf(ctx).bottom + 24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.outline,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
               Text(
-                existing == null ? 'New Task' : 'Edit Task',
-                style: Theme.of(ctx).textTheme.titleMedium,
+                existing == null ? 'New task' : 'Edit task',
+                style: t.headlineSmall,
               ),
               const SizedBox(height: 16),
-
-              // Title (always visible)
               TextField(
                 controller: titleCtrl,
                 autofocus: existing == null,
                 textCapitalization: TextCapitalization.sentences,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
+                decoration: InputDecoration(
+                  labelText: 'What needs doing',
+                  errorText: titleError,
                 ),
-                decoration: const InputDecoration(hintText: 'Task title'),
               ),
-
-              // More options expander
               const SizedBox(height: 12),
-              GestureDetector(
-                onTap: () => setSt(() => showMore = !showMore),
-                child: Row(
-                  children: [
-                    Icon(
-                      showMore
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      showMore ? 'Fewer options' : 'More options',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
+              TextField(
+                controller: descCtrl,
+                maxLines: 3,
+                minLines: 1,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Note (optional)'),
               ),
-
-              if (showMore) ...[
-                const SizedBox(height: 14),
-                // Description
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
+              const SizedBox(height: 24),
+              Text('DUE', style: AppTheme.typedKey(ctx)),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusM),
                   ),
-                  decoration: const InputDecoration(
-                    hintText: 'Description (optional)',
-                  ),
+                  minimumSize: const Size.fromHeight(52),
+                  alignment: AlignmentDirectional.centerStart,
                 ),
-                const SizedBox(height: 14),
-
-                // Due date row
-                _FieldRow(
-                  icon: Icons.schedule_outlined,
-                  label: DateFormat('EEE, d MMM · HH:mm').format(dueDate),
-                  onTap: () async {
-                    final date = await showDatePicker(
-                      context: ctx,
-                      initialDate: dueDate,
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(
-                        const Duration(days: 365 * 5),
-                      ),
-                      builder: (_, child) =>
-                          Theme(data: AppTheme.dark, child: child!),
-                    );
-                    if (date == null) return;
-                    final time = await showTimePicker(
-                      context: ctx,
-                      initialTime: TimeOfDay.fromDateTime(dueDate),
-                      builder: (_, child) =>
-                          Theme(data: AppTheme.dark, child: child!),
-                    );
-                    final newDueDate = DateTime(
-                      date.year,
-                      date.month,
-                      date.day,
-                      time?.hour ?? dueDate.hour,
-                      time?.minute ?? dueDate.minute,
-                    );
-
-                    // Prevent setting a task due date in the past
-                    if (newDueDate.isBefore(DateTime.now())) {
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Task due date cannot be in the past',
-                            ),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      }
-                      return;
+                icon: const Icon(Icons.schedule_outlined),
+                label: Text(
+                  DateFormat('EEE d MMM · HH:mm').format(dueDate),
+                  style: t.bodyLarge!.copyWith(fontFeatures: AppTheme.tabular),
+                ),
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final date = await showDatePicker(
+                    context: ctx,
+                    initialDate: dueDate.isBefore(now) ? now : dueDate,
+                    firstDate: now,
+                    lastDate: now.add(const Duration(days: 365 * 5)),
+                  );
+                  if (date == null || !ctx.mounted) return;
+                  final time = await showTimePicker(
+                    context: ctx,
+                    initialTime: TimeOfDay.fromDateTime(dueDate),
+                  );
+                  final next = DateTime(
+                    date.year,
+                    date.month,
+                    date.day,
+                    time?.hour ?? dueDate.hour,
+                    time?.minute ?? dueDate.minute,
+                  );
+                  if (next.isBefore(DateTime.now())) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Pick a time later than now.'),
+                        ),
+                      );
                     }
-
-                    setSt(() {
-                      dueDate = newDueDate;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 10),
-                // Priority row
-                _FieldRow(
-                  icon: Icons.flag_outlined,
-                  label: 'Priority: ${priority.name}',
-                  color: AppTheme.priorityColor(priority),
-                  onTap: () async {
-                    final p = await showDialog<Priority>(
-                      context: ctx,
-                      builder: (_) => _PriorityPicker(selected: priority),
-                    );
-                    if (p != null) setSt(() => priority = p);
-                  },
-                ),
-
-                const SizedBox(height: 10),
-                // Recurrence row
-                _FieldRow(
-                  icon: Icons.repeat_rounded,
-                  label: recurrenceRule != null
-                      ? (_recurrenceOptions.firstWhere(
-                              (r) => r['rule'] == recurrenceRule,
-                            )['label'] ??
-                            'Repeat: None')
-                      : 'Repeat: None',
-                  onTap: () async {
-                    final r = await showDialog<String?>(
-                      context: ctx,
-                      builder: (_) =>
-                          _RecurrencePicker(selected: recurrenceRule),
-                    );
-                    if (r != null || r == null) {
-                      setSt(() => recurrenceRule = r);
-                    }
-                  },
-                ),
-              ],
-
-              const SizedBox(height: 20),
+                    return;
+                  }
+                  setSt(() => dueDate = next);
+                },
+              ),
+              const SizedBox(height: 24),
+              Text('PRIORITY', style: AppTheme.typedKey(ctx)),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final title = titleCtrl.text.trim();
-                    if (title.isEmpty) return;
-                    Navigator.pop(ctx);
-                    if (existing == null) {
-                      await ref
-                          .read(tasksNotifierProvider.notifier)
-                          .createTask(
-                            title: title,
-                            description: descCtrl.text.trim(),
-                            dueDate: dueDate,
-                            completed: false,
-                            priority: priority,
-                            recurrenceRule: recurrenceRule,
-                          );
-                    } else {
-                      await ref
-                          .read(tasksNotifierProvider.notifier)
-                          .updateTask(
-                            existing.id!,
-                            title,
-                            descCtrl.text.trim(),
-                            dueDate,
-                            existing.completed,
-                            priority,
-                            recurrenceRule: recurrenceRule,
-                          );
-                    }
-                  },
-                  child: Text(
-                    existing == null ? 'Create Task' : 'Save Changes',
+                child: SegmentedButton<Priority>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final p in Priority.values)
+                      ButtonSegment(value: p, label: Text(_priorityLabel(p))),
+                  ],
+                  selected: {priority},
+                  onSelectionChanged: (s) => setSt(() => priority = s.first),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text('REPEAT', style: AppTheme.typedKey(ctx)),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final (rule, label) in _repeatOptions)
+                      ButtonSegment(value: rule ?? '', label: Text(label)),
+                  ],
+                  selected: {recurrenceRule ?? ''},
+                  onSelectionChanged: (s) => setSt(
+                    () => recurrenceRule = s.first.isEmpty ? null : s.first,
                   ),
                 ),
+              ),
+              const SizedBox(height: 32),
+              Row(
+                children: [
+                  if (existing != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(ctx).colorScheme.error,
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text('Delete'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        if (existing.id != null) {
+                          ref
+                              .read(tasksNotifierProvider.notifier)
+                              .deleteTask(existing.id!);
+                        }
+                      },
+                    ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () async {
+                      final title = titleCtrl.text.trim();
+                      if (title.isEmpty) {
+                        setSt(() => titleError = 'Give the task a name');
+                        return;
+                      }
+                      Navigator.pop(ctx);
+                      final n = ref.read(tasksNotifierProvider.notifier);
+                      if (existing == null) {
+                        await n.createTask(
+                          title: title,
+                          description: descCtrl.text.trim(),
+                          dueDate: dueDate,
+                          completed: false,
+                          priority: priority,
+                          recurrenceRule: recurrenceRule,
+                        );
+                      } else {
+                        await n.updateTask(
+                          existing.id!,
+                          title,
+                          descCtrl.text.trim(),
+                          dueDate,
+                          existing.completed,
+                          priority,
+                          recurrenceRule: recurrenceRule,
+                        );
+                      }
+                    },
+                    child: Text(existing == null ? 'Add task' : 'Save'),
+                  ),
+                ],
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     ),
   );
 }
 
-class _FieldRow extends StatelessWidget {
-  const _FieldRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppTheme.radiusM),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: color ?? Theme.of(context).colorScheme.onSurface,
-                fontSize: 14,
-              ),
-            ),
-            const Spacer(),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 16,
-              color: Theme.of(context).disabledColor,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PriorityPicker extends StatelessWidget {
-  const _PriorityPicker({required this.selected});
-  final Priority selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Theme.of(context).cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusL),
-      ),
-      title: Text(
-        'Select Priority',
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurface,
-          fontSize: 16,
-        ),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: Priority.values.map((p) {
-          final color = AppTheme.priorityColor(p);
-          return ListTile(
-            dense: true,
-            leading: Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            title: Text(
-              p.name,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-            ),
-            selected: p == selected,
-            selectedTileColor: AppTheme.accentDim,
-            onTap: () => Navigator.pop(context, p),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-class _RecurrencePicker extends StatelessWidget {
-  const _RecurrencePicker({this.selected});
-  final String? selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Theme.of(context).cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusL),
-      ),
-      title: Text(
-        'Repeat',
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurface,
-          fontSize: 16,
-        ),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: _recurrenceOptions.map((opt) {
-          return ListTile(
-            dense: true,
-            leading: Icon(
-              opt['rule'] == null ? Icons.remove_rounded : Icons.repeat_rounded,
-              size: 18,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            title: Text(
-              opt['label'] ?? '',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-            ),
-            selected: opt['rule'] == selected,
-            selectedTileColor: AppTheme.accentDim,
-            onTap: () => Navigator.pop(context, opt['rule']),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
 extension on DateTime {
-  DateTime copyWith({
-    int? year,
-    int? month,
-    int? day,
-    int? hour,
-    int? minute,
-    int? second,
-    int? millisecond,
-  }) => DateTime(
-    year ?? this.year,
-    month ?? this.month,
-    day ?? this.day,
-    hour ?? this.hour,
-    minute ?? this.minute,
-    second ?? 0,
-    millisecond ?? 0,
-  );
+  DateTime copyWith({int? second, int? millisecond}) =>
+      DateTime(year, month, day, hour, minute, second ?? 0, millisecond ?? 0);
 }

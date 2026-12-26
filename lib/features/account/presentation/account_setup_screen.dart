@@ -69,122 +69,75 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 20),
-                Icon(
-                  Icons.person_outline,
-                  size: 80,
-                  color: theme.colorScheme.primary,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+            children: [
+              Text('Welcome', style: t.headlineMedium),
+              const SizedBox(height: 8),
+              Text(
+                'Tell me what to call you. Everything you add stays on this '
+                'phone.',
+                style: t.bodyLarge!.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 32),
+              TextFormField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Your name'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a name'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Email (optional)',
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  'Welcome to Mobile Assistant',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textTheme.bodyLarge?.color,
-                  ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _apiKeyController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Gemini API key (optional)',
+                  helperText:
+                      'A free key from Google AI Studio turns on cloud replies.',
+                  helperMaxLines: 2,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Let\'s set up your profile and API key so you can start chatting.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.5,
-                    color: theme.textTheme.bodyMedium?.color?.withValues(
-                      alpha: 0.8,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 40),
-                TextFormField(
-                  controller: _nameController,
-                  decoration: InputDecoration(
-                    labelText: 'Full Name',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    prefixIcon: const Icon(Icons.person),
-                  ),
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'Please enter your name'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: 'Email (optional)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    prefixIcon: const Icon(Icons.email),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _apiKeyController,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: 'Gemini API key (optional)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    prefixIcon: const Icon(Icons.vpn_key),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'A free key from Google AI Studio enables cloud replies. Without one, download the on-device model. The key stays on your device.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.textTheme.bodySmall?.color,
-                  ),
-                ),
-                const SizedBox(height: 40),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                  ),
-                  onPressed: _isLoading ? null : _saveAndContinue,
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Save & Continue',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                validator: (v) {
+                  final k = v?.trim() ?? '';
+                  if (k.isEmpty) return null;
+                  if (!k.startsWith('AI') || k.length < 39) {
+                    return 'Gemini keys start with "AI" and are 39 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 32),
+              FilledButton(
+                onPressed: _isLoading ? null : _saveAndContinue,
+                child: _isLoading
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: cs.onPrimary,
                         ),
-                ),
-              ],
-            ),
+                      )
+                    : const Text('Continue'),
+              ),
+            ],
           ),
         ),
       ),

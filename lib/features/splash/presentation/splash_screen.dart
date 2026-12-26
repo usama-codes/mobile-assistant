@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_assistant/core/services/profile_service.dart';
 import 'package:mobile_assistant/core/theme/app_theme.dart';
 import 'package:mobile_assistant/features/account/presentation/account_setup_screen.dart';
@@ -8,6 +7,7 @@ import 'package:mobile_assistant/features/lock/presentation/screens/lock_screen.
 import 'package:mobile_assistant/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:mobile_assistant/features/settings/presentation/settings_provider.dart';
 import 'package:mobile_assistant/main.dart';
+import 'package:mobile_assistant/shared/widgets/specimen.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -20,48 +20,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
-  // Staggered entrance: logo first, then title, then tagline.
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoFade;
-  late final Animation<double> _glowFade;
-  late final Animation<double> _titleFade;
-  late final Animation<double> _taglineFade;
-
-  static const Duration _splashDuration = Duration(milliseconds: 2400);
+  static const Duration _splashDuration = Duration(milliseconds: 1300);
 
   @override
   void initState() {
     super.initState();
-
     _controller = AnimationController(
       vsync: this,
-      duration: _splashDuration,
+      duration: const Duration(milliseconds: 1000),
     );
-
-    _logoScale = Tween<double>(begin: 0.7, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.5, curve: Curves.easeOutBack),
-      ),
-    );
-    _logoFade = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.35, curve: Curves.easeIn),
-    );
-    _glowFade = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.6, curve: Curves.easeOut),
-    );
-    _titleFade = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.35, 0.6, curve: Curves.easeOut),
-    );
-    _taglineFade = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.55, 0.85, curve: Curves.easeOut),
-    );
-
-    _controller.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1;
+      } else {
+        _controller.forward();
+      }
+    });
     _routeToNextScreen();
   }
 
@@ -112,136 +87,71 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final sp = Specimen.of(context);
+    final t = Theme.of(context).textTheme;
+    double seg(double from, double to) =>
+        ((_controller.value - from) / (to - from)).clamp(0.0, 1.0);
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              const _SplashBackground(),
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Soft radial glow behind the logo
-                    Opacity(
-                      opacity: _glowFade.value,
-                      child: Transform.scale(
-                        scale: _logoScale.value * 1.35,
-                        child: Container(
-                          width: 230,
-                          height: 230,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                AppTheme.accent.withValues(alpha: 0.22),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final rise = Curves.easeOutCubic.transform(seg(0, 0.35));
+            final close = Curves.easeOutCubic.transform(seg(0.3, 0.65));
+            final stamp = Curves.easeOutBack.transform(seg(0.6, 0.9));
+            return Opacity(
+              opacity: rise,
+              child: Transform.translate(
+                offset: Offset(0, 16 * (1 - rise)),
+                child: SizedBox(
+                  width: 288,
+                  child: CustomPaint(
+                    foregroundPainter: LabelOutlinePainter(
+                      color: Color.lerp(sp.pending, cs.onSurface, close)!,
+                      solid: close,
                     ),
-                    // Logo mark — Gemini-generated icon when available,
-                    // falls back to the teal sparkle widget icon.
-                    Opacity(
-                      opacity: _logoFade.value,
-                      child: Transform.scale(
-                        scale: _logoScale.value,
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFF2DD4BF),
-                                Color(0xFF0E9B96),
-                              ],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.accent.withValues(
-                                  alpha: 0.35,
+                    child: Material(
+                      color: sp.label,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusM),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                const KindSwatch(kind: ItemKind.note),
+                                const Spacer(),
+                                Opacity(
+                                  opacity: seg(0.6, 0.7),
+                                  child: Transform.scale(
+                                    scale: 1.35 - 0.35 * stamp,
+                                    child: const FilingStamp(
+                                      text: 'ON THIS PHONE',
+                                    ),
+                                  ),
                                 ),
-                                blurRadius: 40,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Image.asset(
-                            'assets/icons/splash_icon.png',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 46,
-                              color: Color(0xFF0E0F12),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 16),
+                            Text('Mobile Assistant', style: t.headlineSmall),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Say it plainly. Check it. Keep it.',
+                              style: t.bodyMedium,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 32),
-                    // App title
-                    Opacity(
-                      opacity: _titleFade.value,
-                      child: Text(
-                        'Mobile Assistant',
-                        style: GoogleFonts.manrope(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    // Tagline
-                    Opacity(
-                      opacity: _taglineFade.value,
-                      child: Text(
-                        'Your smart companion',
-                        style: GoogleFonts.manrope(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textSecondary,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Deep, teal-tinted backdrop that fades toward the app's base background.
-class _SplashBackground extends StatelessWidget {
-  const _SplashBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0, -0.6),
-          radius: 1.4,
-          colors: [
-            Color(0xFF15312F), // teal-tinted deep
-            AppTheme.background,
-          ],
-          stops: [0.0, 0.75],
+            );
+          },
         ),
       ),
     );

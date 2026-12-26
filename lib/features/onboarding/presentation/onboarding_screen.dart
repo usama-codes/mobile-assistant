@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_assistant/features/onboarding/presentation/onboarding_provider.dart';
 import 'package:mobile_assistant/features/lock/presentation/screens/lock_screen.dart';
-import 'package:mobile_assistant/shared/widgets/download_indicator.dart';
 
 class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key});
@@ -21,114 +20,110 @@ class OnboardingScreen extends ConsumerWidget {
       }
     });
 
+    final t = theme.textTheme;
+    final cs = theme.colorScheme;
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 40),
-                Icon(Icons.memory, size: 80, color: theme.colorScheme.primary),
-                const SizedBox(height: 32),
-                Text(
-                  'AI Model Setup',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textTheme.bodyLarge?.color,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'To use the assistant fully offline, we need to download the Gemma AI model (1.35 GB).\n\nThis might take a few minutes depending on your connection.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.5,
-                    color: theme.textTheme.bodyMedium?.color?.withValues(
-                      alpha: 0.8,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 40),
-                if (state.error != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.red.withValues(alpha: 0.3),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 32),
+                      Icon(
+                        Icons.offline_bolt_outlined,
+                        size: 40,
+                        color: cs.onSurface,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline, color: Colors.red),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            state.error!,
-                            style: TextStyle(
-                              color: theme.textTheme.bodySmall?.color,
-                              fontSize: 13,
+                      const SizedBox(height: 16),
+                      Text('Work offline?', style: t.headlineMedium),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Download Gemma (1.35 GB) and the assistant runs on '
+                        'this phone with no internet. Use Wi-Fi; it takes a '
+                        'few minutes.',
+                        style: t.bodyLarge!.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'You can skip this and use your Gemini key instead, '
+                        'or download later in Settings.',
+                        style: t.bodyMedium,
+                      ),
+                      const SizedBox(height: 32),
+                      if (state.error != null)
+                        Material(
+                          color: cs.errorContainer,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  color: cs.onErrorContainer,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    state.error!,
+                                    style: t.bodyMedium!.copyWith(
+                                      color: cs.onErrorContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
+                      if (state.isDownloading) ...[
+                        Row(
+                          children: [
+                            Text('Downloading', style: t.titleSmall),
+                            const Spacer(),
+                            Text(
+                              '${state.progress}%  ·  '
+                              '${(1.35 * state.progress / 100).toStringAsFixed(2)} of 1.35 GB',
+                              style: t.labelLarge!.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(value: state.progress / 100),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-                if (state.isDownloading) ...[
-                  DownloadIndicator(
-                    progress: state.progress,
-                    size: DownloadIndicatorSize.large,
-                    showPercentage: true,
-                    showFileSize: true,
-                    totalSizeGB: 1.35,
-                  ),
-                  const SizedBox(height: 24),
-                ],
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                  ),
-                  onPressed: state.isDownloading
-                      ? null
-                      : () {
-                          ref.read(onboardingProvider.notifier).startDownload();
-                        },
-                  child: Text(
-                    state.error != null ? 'Retry Download' : 'Start Download',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: state.isDownloading
-                      ? null
-                      : () {
-                          ref.read(onboardingProvider.notifier).skipForNow();
-                        },
-                  child: Text(
-                    'Skip for now (Cloud Mode Only)',
-                    style: TextStyle(color: theme.disabledColor),
-                  ),
+              ),
+              FilledButton(
+                onPressed: state.isDownloading
+                    ? null
+                    : () =>
+                          ref.read(onboardingProvider.notifier).startDownload(),
+                child: Text(
+                  state.error != null ? 'Try again' : 'Download model',
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: state.isDownloading
+                    ? null
+                    : () => ref.read(onboardingProvider.notifier).skipForNow(),
+                child: const Text('Skip, use the cloud'),
+              ),
+            ],
           ),
         ),
       ),

@@ -61,7 +61,7 @@ class _ChatMessageSkeletonState extends State<ChatMessageSkeleton>
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppTheme.surfaceVariant,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(AppTheme.radiusS),
       ),
     );
@@ -107,7 +107,7 @@ class _TaskRowSkeletonState extends State<TaskRowSkeleton>
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: AppTheme.surfaceVariant,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -120,7 +120,9 @@ class _TaskRowSkeletonState extends State<TaskRowSkeleton>
                     height: 14,
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: AppTheme.surfaceVariant,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(AppTheme.radiusS),
                     ),
                   ),
@@ -129,7 +131,7 @@ class _TaskRowSkeletonState extends State<TaskRowSkeleton>
                     height: 11,
                     width: 80,
                     decoration: BoxDecoration(
-                      color: AppTheme.border,
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(AppTheme.radiusS),
                     ),
                   ),

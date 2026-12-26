@@ -22,7 +22,7 @@ class SettingsState {
     this.userProfile,
     this.isAppLockEnabled = false,
     this.isTtsEnabled = true,
-    this.themeMode = ThemeMode.dark,
+    this.themeMode = ThemeMode.light,
     this.inferenceStrategy = 'hybrid',
     this.isBusy = false,
     this.isDownloadingModel = false,
@@ -82,9 +82,9 @@ class SettingsNotifier extends _$SettingsNotifier {
         (await _storage.read(key: 'tts_enabled') ?? 'true') == 'true';
     final themeStr = await _storage.read(key: 'theme_mode');
 
-    var mode = ThemeMode.dark;
-    if (themeStr == 'light') {
-      mode = ThemeMode.light;
+    var mode = ThemeMode.light;
+    if (themeStr == 'dark') {
+      mode = ThemeMode.dark;
     } else if (themeStr == 'system') {
       mode = ThemeMode.system;
     }

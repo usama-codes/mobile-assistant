@@ -13,6 +13,7 @@ import 'package:mobile_assistant/features/chat/presentation/widgets/chat_input_b
 import 'package:mobile_assistant/features/chat/presentation/widgets/message_bubble.dart';
 import 'package:mobile_assistant/shared/models/agent_step.dart';
 import 'package:mobile_assistant/shared/models/chat_message.dart';
+import 'package:mobile_assistant/shared/widgets/specimen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -58,42 +59,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _pickAndAttach() async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusL),
-        ),
-      ),
-      builder: (_) => SafeArea(
+      builder: (_) => const SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.border,
-                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const _SheetOption(
+            _SheetOption(
               icon: Icons.photo_library_outlined,
-              label: 'Choose from gallery',
+              label: 'Photo from gallery',
               value: 'gallery',
             ),
-            const _SheetOption(
-              icon: Icons.camera_alt_outlined,
-              label: 'Scan document (Camera OCR)',
+            _SheetOption(
+              icon: Icons.document_scanner_outlined,
+              label: 'Scan a document',
               value: 'ocr',
             ),
-            const _SheetOption(
+            _SheetOption(
               icon: Icons.insert_drive_file_outlined,
-              label: 'Choose file (PDF/Text)',
+              label: 'PDF or text file',
               value: 'file',
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
           ],
         ),
       ),
@@ -163,13 +148,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     });
 
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final waiting = state.pendingAction != null;
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       drawer: _SessionDrawer(state: state),
       appBar: _buildAppBar(context, state),
       body: Column(
         children: [
-          // Error banner
           if (state.modelError != null)
             _ErrorBanner(
               message: state.modelError!,
@@ -177,21 +162,58 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ref.read(chatNotifierProvider.notifier).clearErrors(),
             ),
 
-          // Message list
-          Expanded(child: _buildMessageList(state)),
+          // While a label waits for the user, the conversation steps back.
+          Expanded(
+            child: AnimatedOpacity(
+              opacity: waiting ? 0.7 : 1,
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 250),
+              child: _buildMessageList(state),
+            ),
+          ),
 
-          // Action confirmation card — shown when the pipeline proposes an action
-          if (state.pendingAction != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: ActionConfirmationCard(
-                proposal: state.pendingAction!,
-                onConfirm: (p) =>
-                    ref.read(chatNotifierProvider.notifier).confirmAction(p),
-                onCancel: () =>
-                    ref.read(chatNotifierProvider.notifier).cancelAction(),
+          AnimatedSwitcher(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 320),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) => SizeTransition(
+              sizeFactor: anim,
+              axisAlignment: 1,
+              child: FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween(
+                    begin: const Offset(0, 0.08),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
               ),
             ),
+            child: waiting
+                ? ConstrainedBox(
+                    key: ObjectKey(state.pendingAction),
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: ActionConfirmationCard(
+                        proposal: state.pendingAction!,
+                        onConfirm: (p) => ref
+                            .read(chatNotifierProvider.notifier)
+                            .confirmAction(p),
+                        onCancel: () => ref
+                            .read(chatNotifierProvider.notifier)
+                            .cancelAction(),
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
 
           // Input bar
           ChatInputBar(
@@ -233,58 +255,56 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   PreferredSizeWidget _buildAppBar(BuildContext context, ChatState state) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return AppBar(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
+      toolbarHeight: 64,
       leading: Builder(
         builder: (ctx) => IconButton(
-          icon: Icon(
-            Icons.menu_rounded,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          tooltip: 'Chat sessions',
+          icon: const Icon(Icons.menu_rounded),
+          tooltip: 'Conversations',
           onPressed: () => Scaffold.of(ctx).openDrawer(),
         ),
       ),
+      titleSpacing: 4,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            state.currentSession?.title ?? 'Assistant',
-            style: Theme.of(context).textTheme.titleMedium,
+            state.currentSession?.title ?? 'Chat',
+            style: t.titleLarge,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          if (state.isGenerating)
-            Text(
-              'Thinking…',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: Text(
+              state.isGenerating
+                  ? 'Writing…'
+                  : state.pendingAction != null
+                  ? 'Waiting for you to check'
+                  : 'Kept on this phone',
+              key: ValueKey('${state.isGenerating}${state.pendingAction}'),
+              style: t.bodySmall!.copyWith(
+                color: state.pendingAction != null
+                    ? cs.onSurface
+                    : cs.onSurfaceVariant,
               ),
             ),
+          ),
         ],
       ),
       actions: [
         IconButton(
-          icon: Icon(
-            Icons.add_comment_outlined,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          tooltip: 'New chat',
+          icon: const Icon(Icons.edit_square),
+          tooltip: 'New conversation',
           onPressed: () =>
               ref.read(chatNotifierProvider.notifier).createNewSession(),
         ),
         PopupMenuButton<String>(
-          icon: Icon(
-            Icons.more_vert_rounded,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          color: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusM),
-          ),
+          icon: const Icon(Icons.more_vert_rounded),
+          tooltip: 'More',
           onSelected: (v) async {
             if (v == 'clear') {
               ref.read(chatNotifierProvider.notifier).clearChat();
@@ -299,10 +319,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             _menuItem(
               'delete',
               Icons.delete_forever_outlined,
-              'Delete session',
+              'Delete conversation',
             ),
           ],
         ),
+        const SizedBox(width: 4),
       ],
     );
   }
@@ -312,19 +333,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       value: value,
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 18,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontSize: 14,
-            ),
-          ),
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Text(label),
         ],
       ),
     );
@@ -355,7 +366,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return ListView.builder(
       controller: _scrollCtrl,
-      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
       itemCount: items.length,
       itemBuilder: (context, i) {
         final item = items[i];
@@ -389,114 +400,60 @@ class _SessionDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Drawer(
-      backgroundColor: Theme.of(context).cardColor,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.history_rounded,
-                    color: AppTheme.accent,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Chat History',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('New'),
-                    onPressed: () {
-                      ref
-                          .read(chatNotifierProvider.notifier)
-                          .createNewSession();
-                      Navigator.pop(context);
-                    },
-                  ),
-                ],
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return NavigationDrawer(
+      selectedIndex: state.sessions.indexWhere(
+        (s) => s.id == state.currentSession?.id,
+      ),
+      onDestinationSelected: (i) {
+        ref
+            .read(chatNotifierProvider.notifier)
+            .switchSession(state.sessions[i]);
+        Navigator.pop(context);
+      },
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
+          child: Row(
+            children: [
+              Expanded(child: Text('Conversations', style: t.titleMedium)),
+              TextButton.icon(
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('New'),
+                onPressed: () {
+                  ref.read(chatNotifierProvider.notifier).createNewSession();
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
+        ),
+        if (state.sessions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
+            child: Text(
+              'Past conversations show up here.',
+              style: t.bodyMedium,
+            ),
+          ),
+        for (final session in state.sessions)
+          NavigationDrawerDestination(
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            selectedIcon: Icon(
+              Icons.chat_bubble_rounded,
+              color: cs.onPrimaryContainer,
+            ),
+            label: SizedBox(
+              width: 220,
+              child: Text(
+                session.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: state.sessions.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No sessions',
-                        style: TextStyle(
-                          color: Theme.of(context).disabledColor,
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: state.sessions.length,
-                      itemBuilder: (_, i) {
-                        final session = state.sessions[i];
-                        final isCurrent =
-                            session.id == state.currentSession?.id;
-                        return ListTile(
-                          leading: Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: 18,
-                            color: isCurrent
-                                ? AppTheme.accent
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                          ),
-                          title: Text(
-                            session.title,
-                            style: TextStyle(
-                              color: isCurrent
-                                  ? AppTheme.accent
-                                  : Theme.of(context).colorScheme.onSurface,
-                              fontWeight: isCurrent
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                              fontSize: 14,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          selected: isCurrent,
-                          selectedTileColor: Theme.of(
-                            context,
-                          ).colorScheme.primaryContainer,
-                          onTap: () {
-                            ref
-                                .read(chatNotifierProvider.notifier)
-                                .switchSession(session);
-                            Navigator.pop(context);
-                          },
-                          trailing: isCurrent
-                              ? null
-                              : IconButton(
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 16,
-                                    color: Theme.of(context).disabledColor,
-                                  ),
-                                  onPressed: () {
-                                    if (session.id != null) {
-                                      ref
-                                          .read(chatNotifierProvider.notifier)
-                                          .deleteSession(session.id!);
-                                    }
-                                  },
-                                ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }
@@ -507,68 +464,54 @@ class _EmptyChatState extends StatelessWidget {
   const _EmptyChatState({required this.onSuggestion});
   final void Function(String) onSuggestion;
 
-  static const List<Map<String, String>> _suggestions = [
-    {
-      'label': 'Create a task',
-      'text': 'Create a task for me to finish the project report by Friday',
-    },
-    {
-      'label': 'Remember something',
-      'text': 'Remember that I prefer dark mode and early morning meetings',
-    },
-    {'label': 'Quick question', 'text': 'What tasks do I have due today?'},
-    {
-      'label': 'Scan document',
-      'text': 'I want to save a document to my knowledge base',
-    },
+  static const _examples = <(ItemKind, String)>[
+    (ItemKind.event, 'Dentist next Thursday at 4pm'),
+    (ItemKind.task, 'Remind me to renew my passport by Friday'),
+    (ItemKind.expense, 'I paid 1,200 for lunch today'),
+    (ItemKind.memory, 'Remember that my locker code is 4417'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                size: 28,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'How can I help?',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Try a suggestion or type anything.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 28),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: _suggestions.map((s) {
-                return ActionChip(
-                  label: Text(s['label'] ?? ''),
-                  onPressed: () => onSuggestion(s['text'] ?? ''),
-                );
-              }).toList(),
-            ),
-          ],
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            'Say it the way you would to a friend.',
+            style: t.headlineSmall,
+          ),
         ),
-      ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            'I turn it into an event, task, expense or note, and nothing is '
+            'saved until you check it.',
+            style: t.bodyLarge!.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (i, e) in _examples.indexed) ...[
+                if (i > 0) const Divider(indent: 56),
+                ListTile(
+                  leading: KindSwatch(kind: e.$1, size: 28),
+                  title: Text(e.$2),
+                  trailing: const Icon(Icons.north_west_rounded, size: 18),
+                  onTap: () => onSuggestion(e.$2),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -582,36 +525,31 @@ class _ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: AppTheme.priorityCritical.withValues(alpha: 0.12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            size: 16,
-            color: AppTheme.priorityCritical,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: AppTheme.priorityCritical,
-                fontSize: 13,
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.errorContainer,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline_rounded, color: cs.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                  color: cs.onErrorContainer,
+                ),
               ),
             ),
-          ),
-          GestureDetector(
-            onTap: onDismiss,
-            child: const Icon(
-              Icons.close_rounded,
-              size: 16,
-              color: AppTheme.priorityCritical,
+            IconButton(
+              tooltip: 'Dismiss',
+              color: cs.onErrorContainer,
+              icon: const Icon(Icons.close_rounded),
+              onPressed: onDismiss,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -632,18 +570,8 @@ class _SheetOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(
-        icon,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        size: 22,
-      ),
-      title: Text(
-        label,
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurface,
-          fontSize: 15,
-        ),
-      ),
+      leading: Icon(icon),
+      title: Text(label),
       onTap: () => Navigator.pop(context, value),
     );
   }
