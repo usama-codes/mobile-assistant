@@ -148,8 +148,10 @@ class _DocumentsView extends ConsumerWidget {
             )
           : _RowCard(
               footer:
-                  'Documents are encrypted and stay on this phone. Opening one '
-                  'asks for your fingerprint or screen lock.',
+                  'Documents are encrypted and stored on this phone. Opening '
+                  'one asks for your fingerprint or screen lock. In Hybrid or '
+                  'Cloud mode, asking about a document sends its text to '
+                  'Gemini.',
               children: [for (final d in docs) _DocumentTile(doc: d)],
             ),
     );

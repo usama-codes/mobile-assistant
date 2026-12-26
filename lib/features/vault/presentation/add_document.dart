@@ -269,7 +269,7 @@ class _SaveSheetState extends State<_SaveSheet> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Encrypted and kept on this phone. The assistant can use it to answer you.',
+                  'Encrypted and stored on this phone. In Hybrid or Cloud mode, asking about it sends its text to Gemini.',
                   style: t.bodySmall,
                 ),
               ),

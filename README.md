@@ -18,7 +18,7 @@ Your data is stored on the phone. How replies are generated depends on the mode 
 | Mode | What leaves the phone |
 | --- | --- |
 | On-device (Gemma, about 1.35 GB download) | Nothing |
-| Cloud or hybrid (your own Gemini API key) | Messages, and the context sent with them, go to Google |
+| Cloud or hybrid (your own Gemini API key) | Messages, and the context sent with them, go to Google. That includes the text of a saved document when you ask about it. |
 
 Google's free tier may use what you send to improve its products. Use on-device mode for anything sensitive.
 
