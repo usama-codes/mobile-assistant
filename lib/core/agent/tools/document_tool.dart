@@ -95,9 +95,6 @@ class DocumentTool implements AgentTool {
       case 'create_document':
         final title = parameters['title'];
         final content = parameters['content'];
-        // Every document is encrypted at rest; the Vault promises it and all
-        // readers decrypt transparently.
-        const isSensitive = true;
 
         if (title == null || title.toString().trim().isEmpty) {
           throw Exception('Document title is required.');
@@ -128,10 +125,11 @@ class DocumentTool implements AgentTool {
             '${safeTitle}_${DateTime.now().millisecondsSinceEpoch}.md';
         final file = File('${docDir.path}/$fileName');
 
-        var textToSave = content.toString();
-        if (isSensitive) {
-          textToSave = await VaultService.instance.encrypt(textToSave);
-        }
+        // Every document is encrypted at rest, as the Vault says; all
+        // readers decrypt transparently.
+        final textToSave = await VaultService.instance.encrypt(
+          content.toString(),
+        );
 
         await file.writeAsString(textToSave);
 
@@ -154,17 +152,14 @@ class DocumentTool implements AgentTool {
           'file_path': file.path,
           'created_at': DateTime.now().toIso8601String(),
           'embedding': embeddingStr,
-          'is_encrypted': isSensitive ? 1 : 0,
+          'is_encrypted': 1,
         });
 
         final chunks = _chunkText(content.toString());
         for (var i = 0; i < chunks.length; i++) {
           final plainChunk = chunks[i];
           final chunkEmb = await EmbeddingService.getEmbedding(plainChunk);
-          var chunkToSave = plainChunk;
-          if (isSensitive) {
-            chunkToSave = await VaultService.instance.encrypt(chunkToSave);
-          }
+          final chunkToSave = await VaultService.instance.encrypt(plainChunk);
           await db.insert('document_chunks', {
             'documentId': docId,
             'chunkIndex': i,
