@@ -39,6 +39,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No tasks yet'), findsOneWidget);
+      // One way to add a task: the floating button, not a second copy in
+      // the empty state.
+      expect(find.text('New task'), findsOneWidget);
     });
 
     testWidgets('renders a list of tasks', (tester) async {

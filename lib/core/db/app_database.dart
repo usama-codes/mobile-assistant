@@ -23,7 +23,60 @@ class AppDatabase {
       version: 11,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
+      onOpen: _ensureSchema,
     );
+  }
+
+  /// The Drift database (lib/core/db/database.dart) shares this file and
+  /// usually creates it first, so neither [_createDB] nor the early upgrade
+  /// steps run. Make sure the tables only this class uses exist, and that
+  /// documents has the `created_at` column Drift reads.
+  Future<void> _ensureSchema(Database db) async {
+    await db.execute('''
+CREATE TABLE IF NOT EXISTS document_chunks(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        documentId INTEGER NOT NULL,
+        chunkIndex INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        embedding TEXT,
+        FOREIGN KEY(documentId) REFERENCES documents(id) ON DELETE CASCADE
+      )''');
+    await db.execute('''
+CREATE TABLE IF NOT EXISTS expenses(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount REAL,
+        vendor TEXT,
+        date TEXT,
+        category TEXT,
+        rawText TEXT,
+        createdAt TEXT
+      )''');
+
+    final columns = {
+      for (final row in await db.rawQuery('PRAGMA table_info(documents)'))
+        row['name'] as String,
+    };
+    if (columns.isEmpty) return;
+
+    // Chunks of documents deleted before deletion cleaned them up.
+    await db.execute(
+      'DELETE FROM document_chunks '
+      'WHERE documentId NOT IN (SELECT id FROM documents)',
+    );
+    if (!columns.contains('created_at')) {
+      await db.execute('ALTER TABLE documents ADD COLUMN created_at TEXT');
+      if (columns.contains('createdAt')) {
+        await db.execute('UPDATE documents SET created_at = createdAt');
+      }
+    }
+    if (!columns.contains('embedding')) {
+      await db.execute('ALTER TABLE documents ADD COLUMN embedding TEXT');
+    }
+    if (!columns.contains('is_encrypted')) {
+      await db.execute(
+        'ALTER TABLE documents ADD COLUMN is_encrypted INTEGER DEFAULT 0',
+      );
+    }
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {

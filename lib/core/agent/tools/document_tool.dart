@@ -25,10 +25,6 @@ class DocumentTool implements AgentTool {
             SchemaType.string,
             description: 'Category folder, e.g. general, work, personal',
           ),
-          'is_sensitive': Schema(
-            SchemaType.boolean,
-            description: 'Encrypt file if true',
-          ),
         },
         requiredProperties: ['title', 'content'],
       ),
@@ -99,7 +95,9 @@ class DocumentTool implements AgentTool {
       case 'create_document':
         final title = parameters['title'];
         final content = parameters['content'];
-        final isSensitive = parameters['is_sensitive'] == true;
+        // Every document is encrypted at rest; the Vault promises it and all
+        // readers decrypt transparently.
+        const isSensitive = true;
 
         if (title == null || title.toString().trim().isEmpty) {
           throw Exception('Document title is required.');
@@ -154,7 +152,7 @@ class DocumentTool implements AgentTool {
           'original_source': originalSource,
           'document_type': documentType,
           'file_path': file.path,
-          'createdAt': DateTime.now().toIso8601String(),
+          'created_at': DateTime.now().toIso8601String(),
           'embedding': embeddingStr,
           'is_encrypted': isSensitive ? 1 : 0,
         });

@@ -63,10 +63,8 @@ class TasksScreen extends ConsumerWidget {
                 icon: Icons.check_box_outlined,
                 title: 'No tasks yet',
                 subtitle:
-                    'Add one here, or tell the assistant something like '
+                    'Tap New task, or tell the assistant something like '
                     '"remind me to call the bank tomorrow".',
-                actionLabel: 'New task',
-                onAction: () => _showTaskSheet(context, ref, null),
               )
             : _TaskList(tasks: tasks),
       ),

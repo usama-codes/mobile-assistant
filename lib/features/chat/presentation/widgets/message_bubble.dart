@@ -90,13 +90,45 @@ class _AssistantText extends StatelessWidget {
       ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: SelectableText(
-          message.content,
+        child: SelectableText.rich(
+          TextSpan(children: _inlineMarkdown(context, message.content)),
           style: Theme.of(context).textTheme.bodyLarge,
         ),
       ),
     );
   }
+}
+
+/// Renders the little markdown Gemini uses in replies: **bold**, `code`
+/// and "* " or "- " bullets. Anything else stays as plain text.
+List<InlineSpan> _inlineMarkdown(BuildContext context, String text) {
+  final code = AppTheme.typedKey(context).copyWith(
+    fontSize: Theme.of(context).textTheme.bodyLarge!.fontSize,
+  );
+  final lines = text
+      .split('\n')
+      .map(
+        (l) => l.replaceFirstMapped(RegExp(r'^(\s*)[*-] '), (m) => '${m[1]}• '),
+      )
+      .join('\n');
+  final spans = <InlineSpan>[];
+  final pattern = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`');
+  var last = 0;
+  for (final m in pattern.allMatches(lines)) {
+    if (m.start > last)
+      spans.add(TextSpan(text: lines.substring(last, m.start)));
+    spans.add(
+      m[1] != null
+          ? TextSpan(
+              text: m[1],
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            )
+          : TextSpan(text: m[2], style: code),
+    );
+    last = m.end;
+  }
+  if (last < lines.length) spans.add(TextSpan(text: lines.substring(last)));
+  return spans;
 }
 
 /// Shown while the assistant is writing.

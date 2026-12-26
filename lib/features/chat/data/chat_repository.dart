@@ -23,7 +23,10 @@ class ChatRepository {
   }
 
   Future<List<dom.ChatSession>> getSessions() async {
-    final rows = await _db.select(_db.chatSessions).get();
+    // Newest first, as the conversation drawer lists them.
+    final rows = await (_db.select(
+      _db.chatSessions,
+    )..orderBy([(t) => OrderingTerm.desc(t.id)])).get();
     return rows.map((row) => row.toDomain()).toList();
   }
 

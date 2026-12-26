@@ -8,6 +8,7 @@ import 'package:mobile_assistant/features/documents/domain/models/document_item.
 import 'package:mobile_assistant/features/documents/presentation/providers/document_providers.dart';
 import 'package:mobile_assistant/features/memory/domain/models/memory_fact.dart';
 import 'package:mobile_assistant/features/memory/presentation/providers/memory_providers.dart';
+import 'package:mobile_assistant/features/vault/presentation/add_document.dart';
 import 'package:mobile_assistant/shared/widgets/empty_state.dart';
 import 'package:mobile_assistant/shared/widgets/specimen.dart';
 
@@ -64,6 +65,13 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             ? const _DocumentsView(key: ValueKey('docs'))
             : const _InsightsView(key: ValueKey('insights')),
       ),
+      floatingActionButton: _selectedIndex == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => addDocument(context, ref),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add document'),
+            )
+          : null,
     );
   }
 }
@@ -135,8 +143,8 @@ class _DocumentsView extends ConsumerWidget {
               icon: Icons.description_outlined,
               title: 'No documents yet',
               subtitle:
-                  'In Chat, tap + to scan a page or pick a PDF, and ask me to '
-                  'keep it.',
+                  'Scan a page or pick a PDF and it stays here, encrypted. '
+                  'The assistant can then answer questions about it.',
             )
           : _RowCard(
               footer:

@@ -109,10 +109,24 @@ class ChatNotifier extends _$ChatNotifier {
   }
 
   Future<void> _init() async {
-    final sessions = await _repository.getSessions();
-
-    var current = ChatSession(title: 'New Chat', createdAt: DateTime.now());
-    current = await _repository.insertSession(current);
+    // Open on a blank conversation, but reuse an empty one rather than
+    // adding another "New Chat" on every launch. Other empty conversations
+    // (left over from earlier launches) are removed.
+    final sessions = <ChatSession>[];
+    ChatSession? current;
+    for (final session in await _repository.getSessions()) {
+      final empty = (await _repository.getMessages(session.id!)).isEmpty;
+      if (!empty) {
+        sessions.add(session);
+      } else if (current == null && session.title == 'New Chat') {
+        current = session;
+      } else {
+        await _repository.deleteSession(session.id!);
+      }
+    }
+    current ??= await _repository.insertSession(
+      ChatSession(title: 'New Chat', createdAt: DateTime.now()),
+    );
 
     final allSessions = [current, ...sessions];
 
@@ -249,6 +263,8 @@ class ChatNotifier extends _$ChatNotifier {
       'search_memory' => ('Searching memory…', 'Searched memory'),
       'create_document' => ('Saving document…', 'Document saved'),
       'search_documents' => ('Searching documents…', 'Searched documents'),
+      'read_document' => ('Reading document…', 'Read a document'),
+      'process_nlp' => ('Reading the text…', 'Read the text'),
       _ => ('Working…', tool.replaceAll('_', ' ')),
     };
     return done ? finished : running;
@@ -311,6 +327,8 @@ class ChatNotifier extends _$ChatNotifier {
   }
 
   Future<void> createNewSession() async {
+    // Already on a blank conversation: nothing to start.
+    if (state.currentSession != null && state.messages.isEmpty) return;
     var newSession = ChatSession(title: 'New Chat', createdAt: DateTime.now());
     newSession = await _repository.insertSession(newSession);
     final sessions = [newSession, ...state.sessions];
