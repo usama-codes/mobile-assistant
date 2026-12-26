@@ -86,8 +86,8 @@ class OnboardingNotifier extends _$OnboardingNotifier {
         // We MUST configure the notification for Android 14+ to allow a foreground service
         FileDownloader().configureNotification(
           running: const TaskNotification(
-            'Downloading AI Model',
-            'Progress: {progress}',
+            'Downloading on-phone model',
+            '{progress} · {timeRemaining} left',
           ),
           complete: const TaskNotification(
             'Model Downloaded',

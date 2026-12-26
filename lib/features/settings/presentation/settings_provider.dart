@@ -218,8 +218,8 @@ class SettingsNotifier extends _$SettingsNotifier {
       if (finalFilePath == null) {
         FileDownloader().configureNotification(
           running: const TaskNotification(
-            'Downloading AI Model',
-            'Progress: {progress}%',
+            'Downloading on-phone model',
+            '{progress} · {timeRemaining} left',
           ),
           complete: const TaskNotification(
             'Model Downloaded',

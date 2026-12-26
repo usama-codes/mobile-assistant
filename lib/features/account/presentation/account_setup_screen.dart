@@ -115,14 +115,6 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
                       'A free key from Google AI Studio turns on cloud replies.',
                   helperMaxLines: 2,
                 ),
-                validator: (v) {
-                  final k = v?.trim() ?? '';
-                  if (k.isEmpty) return null;
-                  if (!k.startsWith('AI') || k.length < 39) {
-                    return 'Gemini keys start with "AI" and are 39 characters';
-                  }
-                  return null;
-                },
               ),
               const SizedBox(height: 32),
               FilledButton(

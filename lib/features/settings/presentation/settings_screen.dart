@@ -476,14 +476,6 @@ class _ProfileCard extends ConsumerWidget {
                           setState(() => obscureApiKey = !obscureApiKey),
                     ),
                   ),
-                  validator: (v) {
-                    final k = v?.trim() ?? '';
-                    if (k.isEmpty) return null;
-                    if (!k.startsWith('AI') || k.length < 39) {
-                      return 'Gemini keys start with "AI" and are 39 characters';
-                    }
-                    return null;
-                  },
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
