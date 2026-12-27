@@ -23,9 +23,27 @@ class VoiceService {
   /// Called when listening auto-stops (e.g., silence timeout or max duration).
   VoidCallback? _onAutoStop;
 
+  bool _sttInitialized = false;
+
+  /// Prepares text-to-speech at startup. Speech recognition, which asks for
+  /// the microphone, is set up on the first mic tap instead.
+  Future<void> initialize() async {
+    try {
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.5);
+      await _tts.setVolume(1.0);
+      await _tts.setPitch(1.0);
+      await _tts.awaitSpeakCompletion(true);
+    } catch (e) {
+      debugPrint('[VoiceService] TTS init failed: $e');
+    }
+  }
+
   /// Returns true only when microphone permission was granted and STT is
-  /// ready. On failure, returns false and logs the reason.
-  Future<bool> initialize() async {
+  /// ready. Asks for the permission the first time it runs.
+  Future<bool> _ensureStt() async {
+    if (_sttInitialized) return _sttAvailable;
+    _sttInitialized = true;
     try {
       _sttAvailable = await _stt.initialize(
         onError: (e) {
@@ -44,15 +62,7 @@ class VoiceService {
       debugPrint('[VoiceService] STT init failed: $e');
       _sttAvailable = false;
     }
-    try {
-      await _tts.setLanguage('en-US');
-      await _tts.setSpeechRate(0.5);
-      await _tts.setVolume(1.0);
-      await _tts.setPitch(1.0);
-      await _tts.awaitSpeakCompletion(true);
-    } catch (e) {
-      debugPrint('[VoiceService] TTS init failed: $e');
-    }
+    if (!_sttAvailable) _sttInitialized = false; // allow a retry next tap
     debugPrint('[VoiceService] available=$_sttAvailable');
     return _sttAvailable;
   }
@@ -60,11 +70,11 @@ class VoiceService {
   /// Attempts to start listening. [onAutoStop] fires when listening ends
   /// automatically (silence timeout or max duration reached).
   /// Returns true on success, false if unavailable or already listening.
-  bool startListening(
+  Future<bool> startListening(
     void Function(String transcript) onResult, {
     VoidCallback? onAutoStop,
-  }) {
-    if (!_sttAvailable || _isListening) return false;
+  }) async {
+    if (_isListening || !await _ensureStt()) return false;
     _transcript = '';
     _isListening = true;
     _onAutoStop = onAutoStop;

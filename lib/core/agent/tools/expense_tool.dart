@@ -1,4 +1,4 @@
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart';
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/db/expense_repository.dart';
 import 'package:mobile_assistant/shared/models/expense_item.dart';
@@ -16,19 +16,23 @@ class ExpenseTool implements AgentTool {
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
-      'log_expense',
-      'Log an expense to the database',
-      Schema(SchemaType.object, properties: {
-        'amount': Schema(SchemaType.number),
-        'vendor': Schema(SchemaType.string),
-        'date': Schema(SchemaType.string, description: 'ISO 8601 date'),
-        'category': Schema(SchemaType.string),
-      }, requiredProperties: ['amount', 'vendor', 'date', 'category']),
+      name: 'log_expense',
+      description: 'Log an expense to the database',
+      parameters: Schema(
+        type: SchemaType.object,
+        properties: {
+          'amount': Schema(type: SchemaType.number),
+          'vendor': Schema(type: SchemaType.string),
+          'date': Schema(type: SchemaType.string, description: 'ISO 8601 date'),
+          'category': Schema(type: SchemaType.string),
+        },
+        required: ['amount', 'vendor', 'date', 'category'],
+      ),
     ),
     FunctionDeclaration(
-      'get_expenses',
-      'Get a list of logged expenses',
-      Schema(SchemaType.object, properties: {}),
+      name: 'get_expenses',
+      description: 'Get a list of logged expenses',
+      parameters: Schema(type: SchemaType.object, properties: {}),
     ),
   ];
 
@@ -50,7 +54,11 @@ class ExpenseTool implements AgentTool {
     } else if (action == 'get_expenses') {
       final items = await _repo.getAllExpenses();
       if (items.isEmpty) return 'No expenses found.';
-      return items.map((e) => '- \${e.amount} at ${e.vendor} on ${e.date} (${e.category})').join('\n');
+      return items
+          .map(
+            (e) => '- \${e.amount} at ${e.vendor} on ${e.date} (${e.category})',
+          )
+          .join('\n');
     }
     return 'Unknown action: $action';
   }

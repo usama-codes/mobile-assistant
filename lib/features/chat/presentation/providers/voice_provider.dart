@@ -20,12 +20,11 @@ class VoiceState {
     MicStatus? status,
     String? transcript,
     String? lastError,
-  }) =>
-      VoiceState(
-        status: status ?? this.status,
-        transcript: transcript ?? this.transcript,
-        lastError: lastError,
-      );
+  }) => VoiceState(
+    status: status ?? this.status,
+    transcript: transcript ?? this.transcript,
+    lastError: lastError,
+  );
 }
 
 class VoiceNotifier extends Notifier<VoiceState> {
@@ -35,7 +34,7 @@ class VoiceNotifier extends Notifier<VoiceState> {
   /// Attempts to start listening. Returns the status reason for
   /// callers that need to show feedback.
   Future<String> startListening() async {
-    final started = VoiceService.instance.startListening(
+    final started = await VoiceService.instance.startListening(
       (t) => state = state.copyWith(transcript: t),
       onAutoStop: _handleAutoStop,
     );
@@ -67,5 +66,6 @@ class VoiceNotifier extends Notifier<VoiceState> {
   }
 }
 
-final voiceNotifierProvider =
-    NotifierProvider<VoiceNotifier, VoiceState>(VoiceNotifier.new);
+final voiceNotifierProvider = NotifierProvider<VoiceNotifier, VoiceState>(
+  VoiceNotifier.new,
+);

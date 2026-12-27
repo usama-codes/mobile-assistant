@@ -49,7 +49,24 @@ class DocumentRepositoryImpl implements DocumentRepository {
 
   @override
   Future<void> deleteDocument(int id) async {
-    // We should also delete the file on disk if it exists, but matching original behavior for now.
+    // Remove everything the document left behind: the file, and the chunks
+    // the assistant searches, so it can't keep quoting a deleted document.
+    final row = await (_db.select(
+      _db.documents,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    final path = row?.filePath;
+    if (path != null) {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    }
+    try {
+      await _db.customStatement(
+        'DELETE FROM document_chunks WHERE documentId = ?',
+        [id],
+      );
+    } on Object {
+      // The chunks table is created on first save; nothing to remove yet.
+    }
     await (_db.delete(_db.documents)..where((t) => t.id.equals(id))).go();
   }
 

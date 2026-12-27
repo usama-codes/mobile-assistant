@@ -11,58 +11,83 @@ class LockScreen extends ConsumerStatefulWidget {
 }
 
 class _LockScreenState extends ConsumerState<LockScreen> {
+  bool _checking = false;
+  bool _failed = false;
+
+  void _open() {
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
+  }
+
+  Future<void> _unlock() async {
+    setState(() {
+      _checking = true;
+      _failed = false;
+    });
+    final ok = await ref.read(lockProvider.notifier).checkAuth();
+    if (!mounted) return;
+    if (ok) {
+      _open();
+    } else {
+      setState(() {
+        _checking = false;
+        _failed = true;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(lockProvider);
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
 
     ref.listen(lockProvider, (previous, next) {
-      if (next.value == true) {
-        Navigator.of(
-          context,
-        ).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
-      }
+      if (next.value == true) _open();
     });
 
+    final busy = authState.isLoading || _checking;
     return Scaffold(
-      backgroundColor: const Color(0xFF1D4ED8),
-      body: Center(
-        child: authState.isLoading
-            ? const CircularProgressIndicator(color: Colors.white)
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.lock_outline, size: 80, color: Colors.white),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'App Locked',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  ElevatedButton.icon(
-                    icon: const Icon(
-                      Icons.fingerprint,
-                      color: Color(0xFF1D4ED8),
-                    ),
-                    label: const Text(
-                      'Unlock',
-                      style: TextStyle(color: Color(0xFF1D4ED8)),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 12,
-                      ),
-                    ),
-                    onPressed: () =>
-                        ref.read(lockProvider.notifier).checkAuth(),
-                  ),
-                ],
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Spacer(),
+              Icon(Icons.lock_outline_rounded, size: 40, color: cs.onSurface),
+              const SizedBox(height: 16),
+              Text('Mobile Assistant is locked', style: t.headlineMedium),
+              const SizedBox(height: 8),
+              Text(
+                _failed
+                    ? 'That did not work. Try again.'
+                    : 'Use your fingerprint or screen lock to open it.',
+                style: t.bodyLarge!.copyWith(
+                  color: _failed ? cs.error : cs.onSurfaceVariant,
+                ),
               ),
+              const Spacer(flex: 2),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: busy
+                      ? SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: cs.onPrimary,
+                          ),
+                        )
+                      : const Icon(Icons.fingerprint_rounded),
+                  label: const Text('Unlock'),
+                  onPressed: busy ? null : _unlock,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

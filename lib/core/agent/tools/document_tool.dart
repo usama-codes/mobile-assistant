@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart' hide File;
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/db/app_database.dart';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
@@ -14,61 +14,60 @@ class DocumentTool implements AgentTool {
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
-      'create_document',
-      'Save a document to the knowledge base',
-      Schema(
-        SchemaType.object,
+      name: 'create_document',
+      description: 'Save a document to the knowledge base',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'title': Schema(SchemaType.string),
-          'content': Schema(SchemaType.string),
+          'title': Schema(type: SchemaType.string),
+          'content': Schema(type: SchemaType.string),
           'folder': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'Category folder, e.g. general, work, personal',
           ),
-          'is_sensitive': Schema(
-            SchemaType.boolean,
-            description: 'Encrypt file if true',
+        },
+        required: ['title', 'content'],
+      ),
+    ),
+    FunctionDeclaration(
+      name: 'search_documents',
+      description: 'Search saved documents by keyword or topic',
+      parameters: Schema(
+        type: SchemaType.object,
+        properties: {
+          'keyword': Schema(
+            type: SchemaType.string,
+            description: 'Search keyword',
           ),
         },
-        requiredProperties: ['title', 'content'],
+        required: ['keyword'],
       ),
     ),
     FunctionDeclaration(
-      'search_documents',
-      'Search saved documents by keyword or topic',
-      Schema(
-        SchemaType.object,
+      name: 'read_document',
+      description: 'Read the full content of a saved document by id',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'keyword': Schema(SchemaType.string, description: 'Search keyword'),
+          'id': Schema(type: SchemaType.integer, description: 'Document id'),
         },
-        requiredProperties: ['keyword'],
+        required: ['id'],
       ),
     ),
     FunctionDeclaration(
-      'read_document',
-      'Read the full content of a saved document by id',
-      Schema(
-        SchemaType.object,
+      name: 'process_nlp',
+      description: 'Run an NLP operation on a saved document',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'id': Schema(SchemaType.integer, description: 'Document id'),
-        },
-        requiredProperties: ['id'],
-      ),
-    ),
-    FunctionDeclaration(
-      'process_nlp',
-      'Run an NLP operation on a saved document',
-      Schema(
-        SchemaType.object,
-        properties: {
-          'id': Schema(SchemaType.integer),
+          'id': Schema(type: SchemaType.integer),
           'operation': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description:
                 'summarize, translate, extract_entities, extract_keywords, generate_flashcards, generate_study_guide, extract_tasks',
           ),
         },
-        requiredProperties: ['id', 'operation'],
+        required: ['id', 'operation'],
       ),
     ),
   ];
@@ -99,7 +98,6 @@ class DocumentTool implements AgentTool {
       case 'create_document':
         final title = parameters['title'];
         final content = parameters['content'];
-        final isSensitive = parameters['is_sensitive'] == true;
 
         if (title == null || title.toString().trim().isEmpty) {
           throw Exception('Document title is required.');
@@ -130,10 +128,11 @@ class DocumentTool implements AgentTool {
             '${safeTitle}_${DateTime.now().millisecondsSinceEpoch}.md';
         final file = File('${docDir.path}/$fileName');
 
-        var textToSave = content.toString();
-        if (isSensitive) {
-          textToSave = await VaultService.instance.encrypt(textToSave);
-        }
+        // Every document is encrypted at rest, as the Vault says; all
+        // readers decrypt transparently.
+        final textToSave = await VaultService.instance.encrypt(
+          content.toString(),
+        );
 
         await file.writeAsString(textToSave);
 
@@ -154,19 +153,16 @@ class DocumentTool implements AgentTool {
           'original_source': originalSource,
           'document_type': documentType,
           'file_path': file.path,
-          'createdAt': DateTime.now().toIso8601String(),
+          'created_at': DateTime.now().toIso8601String(),
           'embedding': embeddingStr,
-          'is_encrypted': isSensitive ? 1 : 0,
+          'is_encrypted': 1,
         });
 
         final chunks = _chunkText(content.toString());
         for (var i = 0; i < chunks.length; i++) {
           final plainChunk = chunks[i];
           final chunkEmb = await EmbeddingService.getEmbedding(plainChunk);
-          var chunkToSave = plainChunk;
-          if (isSensitive) {
-             chunkToSave = await VaultService.instance.encrypt(chunkToSave);
-          }
+          final chunkToSave = await VaultService.instance.encrypt(plainChunk);
           await db.insert('document_chunks', {
             'documentId': docId,
             'chunkIndex': i,
@@ -251,10 +247,12 @@ class DocumentTool implements AgentTool {
 
         // PRIVACY BOUNDARY: document content is processed entirely on-device
         // by the local Gemma model — never sent to a cloud API.
-        const systemInstruction = 'You are an expert NLP processor. '
+        const systemInstruction =
+            'You are an expert NLP processor. '
             'Perform the requested operation on the provided document content '
             'and return only the result, nothing else.';
-        final prompt = '''
+        final prompt =
+            '''
 Perform the following operation on the provided document content: $operation
 ${language != null ? 'Target language: $language\n' : ''}
 DOCUMENT TITLE: ${doc['title']}
@@ -358,14 +356,17 @@ $content
     if (keyword.isEmpty) return '';
 
     final results = await db.query('documents');
-    final matches = results.where((doc) {
-      final t = doc['title'].toString().toLowerCase();
-      final tags = doc['tags'].toString().toLowerCase();
-      final folder = doc['folder'].toString().toLowerCase();
-      return t.contains(keyword) ||
-          tags.contains(keyword) ||
-          folder.contains(keyword);
-    }).take(3).toList();
+    final matches = results
+        .where((doc) {
+          final t = doc['title'].toString().toLowerCase();
+          final tags = doc['tags'].toString().toLowerCase();
+          final folder = doc['folder'].toString().toLowerCase();
+          return t.contains(keyword) ||
+              tags.contains(keyword) ||
+              folder.contains(keyword);
+        })
+        .take(3)
+        .toList();
 
     if (matches.isEmpty) return '';
 
@@ -393,12 +394,18 @@ $content
     return excerpts.isEmpty ? '' : excerpts.join('\n\n');
   }
 
-  List<String> _chunkText(String text, {int chunkSize = 1000, int overlap = 100}) {
+  List<String> _chunkText(
+    String text, {
+    int chunkSize = 1000,
+    int overlap = 100,
+  }) {
     if (text.isEmpty) return [];
     final chunks = <String>[];
     int start = 0;
     while (start < text.length) {
-      final end = (start + chunkSize < text.length) ? start + chunkSize : text.length;
+      final end = (start + chunkSize < text.length)
+          ? start + chunkSize
+          : text.length;
       chunks.add(text.substring(start, end));
       if (end == text.length) break;
       start = end - overlap;

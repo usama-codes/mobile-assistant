@@ -211,7 +211,11 @@ class LocalEmbeddingService {
     ids[idx] = _vocab!['[SEP]'] ?? 102;
     mask[idx] = 1;
 
-    return _TokenizedInput(inputIds: ids, attentionMask: mask, tokenTypeIds: types);
+    return _TokenizedInput(
+      inputIds: ids,
+      attentionMask: mask,
+      tokenTypeIds: types,
+    );
   }
 
   List<String> _basicTokenize(String text) {
@@ -228,8 +232,7 @@ class LocalEmbeddingService {
       (m) => ' ${m.group(1)} ',
     );
 
-    final words =
-        cjkReady.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final words = cjkReady.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
     final tokens = <String>[];
     for (final word in words) {
       tokens.addAll(_splitOnPunc(word));
@@ -274,12 +277,32 @@ class LocalEmbeddingService {
   }
 
   static final _accentMap = <String, String>{
-    'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a',
-    'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
-    'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
-    'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
-    'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
-    'ñ': 'n', 'ç': 'c', 'ÿ': 'y',
+    'à': 'a',
+    'á': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'å': 'a',
+    'è': 'e',
+    'é': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ì': 'i',
+    'í': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ò': 'o',
+    'ó': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ù': 'u',
+    'ú': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ñ': 'n',
+    'ç': 'c',
+    'ÿ': 'y',
   };
 
   static String _stripAccent(String ch) {

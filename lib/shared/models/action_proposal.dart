@@ -104,7 +104,9 @@ class ActionProposal {
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
       description: clearDescription ? null : (description ?? this.description),
       location: clearLocation ? null : (location ?? this.location),
-      sourceDocTitle: clearSourceDoc ? null : (sourceDocTitle ?? this.sourceDocTitle),
+      sourceDocTitle: clearSourceDoc
+          ? null
+          : (sourceDocTitle ?? this.sourceDocTitle),
       sourceDocId: clearSourceDoc ? null : (sourceDocId ?? this.sourceDocId),
       confidence: confidence ?? this.confidence,
       rawParams: rawParams ?? this.rawParams,
@@ -112,5 +114,6 @@ class ActionProposal {
   }
 
   @override
-  String toString() => 'ActionProposal($action: "$title", confidence: $confidence)';
+  String toString() =>
+      'ActionProposal($action: "$title", confidence: $confidence)';
 }

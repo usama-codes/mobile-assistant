@@ -1,0 +1,86 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:googleai_dart/googleai_dart.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mobile_assistant/core/services/gemini_chat.dart';
+
+void main() {
+  test('sends the thought signature back with the tool result', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+      final reply = bodies.length == 1
+          ? {
+              'role': 'model',
+              'parts': [
+                {
+                  'functionCall': {
+                    'name': 'create_task',
+                    'args': {'title': 'Call mum'},
+                  },
+                  'thoughtSignature': 'c2lnbmF0dXJl',
+                },
+              ],
+            }
+          : {
+              'role': 'model',
+              'parts': [
+                {'text': 'Added.'},
+              ],
+            };
+      return http.Response(
+        jsonEncode({
+          'candidates': [
+            {'content': reply, 'finishReason': 'STOP'},
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    final chat = GeminiChat(
+      apiKey: 'test-key',
+      model: 'gemini-test',
+      systemInstruction: 'Be brief.',
+      httpClient: client,
+    );
+
+    final first = await chat.send(Content.text('Remind me to call mum'));
+    expect(first.functionCalls.single.name, 'create_task');
+
+    final second = await chat.send(
+      Content.user([
+        functionResponsePart(first.functionCalls.single, {'result': 'ok'}),
+      ]),
+    );
+    expect(second.text, 'Added.');
+
+    final contents = bodies[1]['contents'] as List<dynamic>;
+    expect(contents, hasLength(3));
+    final modelTurn = contents[1] as Map<String, dynamic>;
+    expect(modelTurn['role'], 'model');
+    final callPart = (modelTurn['parts'] as List<dynamic>).single as Map;
+    expect(callPart['thoughtSignature'], 'c2lnbmF0dXJl');
+    final toolTurn = contents[2] as Map<String, dynamic>;
+    expect(toolTurn['role'], 'user');
+    expect(
+      ((toolTurn['parts'] as List).single as Map)['functionResponse']['name'],
+      'create_task',
+    );
+    expect(bodies[0]['systemInstruction'], isNotNull);
+    expect(chat.history, hasLength(4));
+  });
+
+  test('a failed request leaves the history unchanged', () async {
+    final chat = GeminiChat(
+      apiKey: 'test-key',
+      model: 'gemini-test',
+      httpClient: MockClient((_) async => http.Response('{}', 400)),
+    );
+    await expectLater(chat.send(Content.text('hi')), throwsA(anything));
+    expect(chat.history, isEmpty);
+  });
+}

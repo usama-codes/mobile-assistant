@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/services/profile_service.dart';
 import 'package:mobile_assistant/features/lock/presentation/screens/lock_screen.dart';
@@ -24,12 +23,6 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
   bool _isLoading = false;
 
   @override
-  void initState() {
-    super.initState();
-    _apiKeyController.text = dotenv.env['GEMINI_API_KEY'] ?? '';
-  }
-
-  @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
@@ -51,13 +44,10 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
     );
 
     await ProfileService.instance.saveProfile(profile);
-    
-    // Set the API key in current session/dotenv map so it works right away
-    dotenv.env['GEMINI_API_KEY'] = profile.apiKey;
-
     final settings = await ref.read(settingsProvider.future);
-    final onboardingComplete = await ProfileService.instance.isOnboardingComplete();
-    
+    final onboardingComplete = await ProfileService.instance
+        .isOnboardingComplete();
+
     if (!mounted) return;
 
     if (InferenceService.instance.isLocalModelLoaded || onboardingComplete) {
@@ -79,97 +69,67 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 20),
-                Icon(Icons.person_outline, size: 80, color: theme.colorScheme.primary),
-                const SizedBox(height: 24),
-                Text(
-                  'Welcome to Mobile Assistant',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textTheme.bodyLarge?.color,
-                  ),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+            children: [
+              Text('Welcome', style: t.headlineMedium),
+              const SizedBox(height: 8),
+              Text(
+                'Tell me what to call you. Everything you add stays on this '
+                'phone.',
+                style: t.bodyLarge!.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 32),
+              TextFormField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Your name'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a name'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Email (optional)',
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Let\'s set up your profile and API key so you can start chatting.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.5,
-                    color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
-                  ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _apiKeyController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Gemini API key (optional)',
+                  helperText:
+                      'A free key from Google AI Studio turns on cloud replies.',
+                  helperMaxLines: 2,
                 ),
-                const SizedBox(height: 40),
-                TextFormField(
-                  controller: _nameController,
-                  decoration: InputDecoration(
-                    labelText: 'Full Name',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    prefixIcon: const Icon(Icons.person),
-                  ),
-                  validator: (value) => value == null || value.isEmpty ? 'Please enter your name' : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: 'Email Address',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    prefixIcon: const Icon(Icons.email),
-                  ),
-                  validator: (value) => value == null || value.isEmpty ? 'Please enter your email' : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _apiKeyController,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: 'Gemini API Key',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    prefixIcon: const Icon(Icons.vpn_key),
-                  ),
-                  validator: (value) => value == null || value.isEmpty ? 'Please enter your Gemini API Key' : null,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Your API key is stored securely on your device.',
-                  style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
-                ),
-                const SizedBox(height: 40),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                  ),
-                  onPressed: _isLoading ? null : _saveAndContinue,
-                  child: _isLoading 
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text(
-                        'Save & Continue',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 32),
+              FilledButton(
+                onPressed: _isLoading ? null : _saveAndContinue,
+                child: _isLoading
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: cs.onPrimary,
+                        ),
+                      )
+                    : const Text('Continue'),
+              ),
+            ],
           ),
         ),
       ),

@@ -57,6 +57,6 @@ void main() {
 
     expect(find.text('Buy Groceries'), findsOneWidget);
     expect(find.text('Call Doctor'), findsOneWidget);
-    expect(find.text('Later'), findsOneWidget);
+    expect(find.text('LATER'), findsOneWidget);
   });
 }

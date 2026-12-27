@@ -36,6 +36,9 @@ class ProfileService {
   }
 
   Future<void> setOnboardingComplete(bool complete) async {
-    await _storage.write(key: 'onboarding_complete', value: complete.toString());
+    await _storage.write(
+      key: 'onboarding_complete',
+      value: complete.toString(),
+    );
   }
 }

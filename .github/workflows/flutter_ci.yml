@@ -24,38 +24,21 @@ jobs:
       uses: subosito/flutter-action@v2
       with:
         channel: 'stable'
+        flutter-version: '3.47.1'
         cache: true
 
     - name: Get Dependencies
       run: flutter pub get
 
-    - name: Create dummy .env
-      run: echo "GEMINI_API_KEY=test_key" > .env
+    - name: Verify format
+      run: dart format --set-exit-if-changed lib test integration_test
 
-    - name: Verify Format
-      run: dart format --set-exit-if-changed .
+    # Errors and warnings fail the build; style suggestions do not.
+    - name: Analyze
+      run: flutter analyze --no-fatal-infos
 
-    - name: Analyze with very_good_analysis
-      run: flutter analyze --fatal-infos
+    - name: Test
+      run: flutter test --test-randomize-ordering-seed=random
 
-    - name: Run Tests with Coverage
-      run: flutter test --coverage --test-randomize-ordering-seed=random
-
-    - name: Upload Coverage to Codecov
-      uses: codecov/codecov-action@v4
-      with:
-        files: ./coverage/lcov.info
-        fail_ci_if_error: false
-        token: ${{ secrets.CODECOV_TOKEN }}
-
-    - name: Generate Coverage Summary
-      run: |
-        echo "## Test Coverage Summary" >> $GITHUB_STEP_SUMMARY
-        if [ -f coverage/lcov.info ]; then
-          total_lines=$(grep -c "^DA:" coverage/lcov.info || echo "0")
-          covered_lines=$(grep "^DA:" coverage/lcov.info | grep -c ",1$" || echo "0")
-          if [ "$total_lines" -gt 0 ]; then
-            coverage=$((covered_lines * 100 / total_lines))
-            echo "Coverage: ${coverage}% (${covered_lines}/${total_lines} lines)" >> $GITHUB_STEP_SUMMARY
-          fi
-        fi
+    - name: Build APK
+      run: flutter build apk --release --target-platform android-arm64

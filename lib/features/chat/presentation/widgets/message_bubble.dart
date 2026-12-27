@@ -11,7 +11,7 @@ class MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return message.isUser
         ? _UserBubble(message: message)
-        : _AssistantBubble(message: message);
+        : _AssistantText(message: message);
   }
 }
 
@@ -21,45 +21,50 @@ class _UserBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Align(
-      alignment: Alignment.centerRight,
+      alignment: AlignmentDirectional.centerEnd,
       child: Padding(
-        padding: const EdgeInsets.only(left: 60, right: 16, top: 4, bottom: 4),
+        padding: const EdgeInsetsDirectional.only(
+          start: 56,
+          end: 16,
+          top: 8,
+          bottom: 8,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            // Attachment preview
             if (message.attachmentPath != null &&
                 File(message.attachmentPath!).existsSync())
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppTheme.radiusM),
                   child: Image.file(
                     File(message.attachmentPath!),
-                    width: 180,
+                    width: 184,
                     fit: BoxFit.cover,
                   ),
                 ),
               ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            DecoratedBox(
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                border: Border.all(
-                  color: AppTheme.accent.withValues(alpha: 0.25),
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(AppTheme.radiusL),
-                  topRight: Radius.circular(AppTheme.radiusL),
-                  bottomLeft: Radius.circular(AppTheme.radiusL),
-                  bottomRight: Radius.circular(AppTheme.radiusS),
+                color: cs.surfaceContainerHigh,
+                borderRadius: const BorderRadiusDirectional.only(
+                  topStart: Radius.circular(AppTheme.radiusL),
+                  topEnd: Radius.circular(AppTheme.radiusL),
+                  bottomStart: Radius.circular(AppTheme.radiusL),
+                  bottomEnd: Radius.circular(4),
                 ),
               ),
-              child: Text(
-                message.content,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: SelectableText(
+                  message.content,
+                  style: Theme.of(context).textTheme.bodyLarge,
                 ),
               ),
             ),
@@ -70,56 +75,63 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-class _AssistantBubble extends StatelessWidget {
-  const _AssistantBubble({required this.message});
+class _AssistantText extends StatelessWidget {
+  const _AssistantText({required this.message});
   final ChatMessage message;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 16, right: 60, top: 4, bottom: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Avatar dot
-            Padding(
-              padding: const EdgeInsets.only(top: 4, right: 10),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 14,
-                  color: AppTheme.accent,
-                ),
-              ),
-            ),
-            Flexible(
-              child: Text(
-                message.content,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  height: 1.55,
-                ),
-              ),
-            ),
-          ],
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: 16,
+        end: 40,
+        top: 8,
+        bottom: 8,
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SelectableText.rich(
+          TextSpan(children: _inlineMarkdown(context, message.content)),
+          style: Theme.of(context).textTheme.bodyLarge,
         ),
       ),
     );
   }
 }
 
-/// Three-dot typing indicator for when the assistant is generating.
+/// Renders the little markdown Gemini uses in replies: **bold**, `code`
+/// and "* " or "- " bullets. Anything else stays as plain text.
+List<InlineSpan> _inlineMarkdown(BuildContext context, String text) {
+  final code = AppTheme.typedKey(context).copyWith(
+    fontSize: Theme.of(context).textTheme.bodyLarge!.fontSize,
+  );
+  final lines = text
+      .split('\n')
+      .map(
+        (l) => l.replaceFirstMapped(RegExp(r'^(\s*)[*-] '), (m) => '${m[1]}• '),
+      )
+      .join('\n');
+  final spans = <InlineSpan>[];
+  final pattern = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`');
+  var last = 0;
+  for (final m in pattern.allMatches(lines)) {
+    if (m.start > last)
+      spans.add(TextSpan(text: lines.substring(last, m.start)));
+    spans.add(
+      m[1] != null
+          ? TextSpan(
+              text: m[1],
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            )
+          : TextSpan(text: m[2], style: code),
+    );
+    last = m.end;
+  }
+  if (last < lines.length) spans.add(TextSpan(text: lines.substring(last)));
+  return spans;
+}
+
+/// Shown while the assistant is writing.
 class TypingIndicator extends StatefulWidget {
   const TypingIndicator({super.key});
 
@@ -129,15 +141,19 @@ class TypingIndicator extends StatefulWidget {
 
 class _TypingIndicatorState extends State<TypingIndicator>
     with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
 
   @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat();
+    }
   }
 
   @override
@@ -148,48 +164,36 @@ class _TypingIndicatorState extends State<TypingIndicator>
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 60, top: 4, bottom: 4),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              shape: BoxShape.circle,
-              border: Border.all(color: Theme.of(context).colorScheme.outline),
-            ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              size: 14,
-              color: AppTheme.accent,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Row(
-            children: List.generate(3, (i) {
-              return AnimatedBuilder(
-                animation: _ctrl,
-                builder: (_, _) {
-                  final offset = (_ctrl.value - i * 0.15) % 1.0;
-                  final scale =
-                      0.6 +
-                      0.4 * (offset < 0.5 ? offset * 2 : (1 - offset) * 2);
-                  return Container(
-                    margin: const EdgeInsets.only(right: 4),
-                    width: 7 * scale,
-                    height: 7 * scale,
-                    decoration: BoxDecoration(
-                      color: AppTheme.accent.withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
-                    ),
-                  );
-                },
-              );
-            }),
-          ),
-        ],
+    final c = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Semantics(
+      label: 'Assistant is writing',
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(
+          start: 16,
+          top: 12,
+          bottom: 12,
+        ),
+        child: Row(
+          children: List.generate(3, (i) {
+            return AnimatedBuilder(
+              animation: _ctrl,
+              builder: (_, _) {
+                final phase = (_ctrl.value - i * 0.18) % 1.0;
+                final a =
+                    0.25 + 0.75 * (phase < 0.5 ? phase * 2 : 2 - phase * 2);
+                return Container(
+                  margin: const EdgeInsetsDirectional.only(end: 6),
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: c.withValues(alpha: a),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                );
+              },
+            );
+          }),
+        ),
       ),
     );
   }

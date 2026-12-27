@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Specimen label: the app's signature object. Authored vector, 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M35,36h38a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-38a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#8A6238"
+        android:pathData="M37.5,41h5a1.5,1.5 0,0 1,1.5 1.5v5a1.5,1.5 0,0 1,-1.5 1.5h-5a1.5,1.5 0,0 1,-1.5 -1.5v-5a1.5,1.5 0,0 1,1.5 -1.5z"/>
+    <path android:strokeColor="#B0352A" android:strokeWidth="1.4" android:fillColor="#00000000"
+        android:pathData="M58.7,41.7h12.6v6.6h-12.6z"/>
+    <path android:fillColor="#B0352A" android:pathData="M61,44.4h8v1.2h-8z"/>
+    <path android:fillColor="#D6DBD1" android:pathData="M36,52.5h36v1h-36z"/>
+    <path android:fillColor="#1F2A24"
+        android:pathData="M37.5,57h22a1.5,1.5 0,0 1,0 3h-22a1.5,1.5 0,0 1,0 -3z"/>
+    <path android:fillColor="#8A948C"
+        android:pathData="M37.2,63.5h14.6a1.2,1.2 0,0 1,0 2.4h-14.6a1.2,1.2 0,0 1,0 -2.4z"/>
+</vector>

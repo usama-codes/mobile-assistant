@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
+import 'package:mobile_assistant/core/services/feedback_links.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/theme/app_theme.dart';
 import 'package:mobile_assistant/features/settings/presentation/settings_provider.dart';
 import 'package:mobile_assistant/l10n/app_localizations.dart';
 import 'package:mobile_assistant/main.dart';
 import 'package:mobile_assistant/shared/models/user_profile.dart';
-import 'package:mobile_assistant/shared/widgets/download_indicator.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Loads calendar integration status. Refetch on demand via [ref.refresh].
-final calendarStatusProvider = FutureProvider<CalendarStatusResult>((ref) async {
+final calendarStatusProvider = FutureProvider<CalendarStatusResult>((
+  ref,
+) async {
   return CalendarStatusService.instance.checkStatus();
 });
 
@@ -20,735 +21,544 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stateAsync = ref.watch(settingsProvider);
     final state = stateAsync.value ?? const SettingsState();
-    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final sp = Specimen.of(context);
+    final notifier = ref.read(settingsProvider.notifier);
+    final modelLoaded = InferenceService.instance.isLocalModelLoaded;
+
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: theme.dividerColor, height: 1),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)!.settings,
-              style: TextStyle(
-                color: theme.textTheme.bodyLarge?.color,
-                fontWeight: FontWeight.bold,
-                fontSize: 24,
-              ),
-            ),
-            Text(
-              AppLocalizations.of(context)!.preferences,
-              style: TextStyle(
-                color: theme.textTheme.bodySmall?.color,
-                fontSize: 13,
-                fontWeight: FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-        toolbarHeight: 70,
-      ),
+      appBar: AppBar(toolbarHeight: 64, title: Text(l10n.settings)),
       body: state.isBusy
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (state.userProfile != null) ...[
-                    _buildProfileHeader(context, ref, theme, state.userProfile!),
-                  ],
-                  
-                  _buildSectionHeader(
-                    theme,
-                    AppLocalizations.of(context)!.preferences.toUpperCase(),
-                  ),
-                  ListView(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    children: [
-                      _buildThemeSelector(context, ref, theme, state),
-                      const SizedBox(height: 12),
-                      _buildSettingCard(
-                        theme: theme,
-                        icon: Icons.record_voice_over,
-                        title: 'Voice Output (TTS)',
-                        subtitle: 'Read aloud the assistant responses',
-                        trailing: Switch(
-                          value: state.isTtsEnabled,
-                          onChanged: (v) => ref
-                              .read(settingsProvider.notifier)
-                              .toggleTts(v),
-                        ),
-                      ),
-                    ],
-                  ),
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              children: [
+                if (state.userProfile != null)
+                  _ProfileCard(profile: state.userProfile!),
 
-                  _buildSectionHeader(theme, 'INTEGRATIONS'),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _CalendarIntegrationCard(theme: theme),
-                  ),
-
-                  _buildSectionHeader(
-                    theme,
-                    AppLocalizations.of(context)!.inferenceModel.toUpperCase(),
-                  ),
-                  ListView(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    children: [
-                      _buildSettingCard(
-                        theme: theme,
-                        icon: Icons.memory,
-                        title: 'Inference Strategy',
-                        subtitle: 'Choose between Cloud, Local, or Hybrid',
-                        trailing: DropdownButton<String>(
-                          value: state.inferenceStrategy,
-                          underline: const SizedBox(),
-                          onChanged: (newValue) {
-                            if (newValue != null) {
-                              ref
-                                  .read(settingsProvider.notifier)
-                                  .setInferenceStrategy(newValue);
-                            }
-                          },
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'cloud',
-                              child: Text('Cloud Only'),
+                const _Section('Appearance'),
+                _Group(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.contrast_rounded),
+                      title: const Text('Theme'),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: SegmentedButton<ThemeMode>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: ThemeMode.light,
+                              label: Text('Light'),
                             ),
-                            DropdownMenuItem(
-                              value: 'local',
-                              child: Text('Local Only'),
+                            ButtonSegment(
+                              value: ThemeMode.dark,
+                              label: Text('Dark'),
                             ),
-                            DropdownMenuItem(
-                              value: 'hybrid',
-                              child: Text('Hybrid'),
+                            ButtonSegment(
+                              value: ThemeMode.system,
+                              label: Text('System'),
                             ),
                           ],
+                          selected: {state.themeMode},
+                          onSelectionChanged: (s) {
+                            notifier.setThemeMode(s.first);
+                            MyApp.of(context).changeTheme(s.first);
+                          },
                         ),
                       ),
-                      if (state.inferenceStrategy == 'local' &&
-                          !InferenceService.instance.isLocalModelLoaded)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.orange.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.orange.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Colors.orange,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Local Gemma model not found. Place a compatible .bin or .task model file in the app storage, or switch to Hybrid/Cloud mode.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: theme.textTheme.bodySmall?.color,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  // Local Model Status & Instructions
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: state.modelDownloadComplete
-                        ? _buildSettingCard(
-                            theme: theme,
-                            icon: Icons.check_circle,
-                            title: 'Download Complete',
-                            subtitle:
-                                'Please restart the app to load the new model into memory.',
-                            trailing: Icon(
-                              Icons.refresh,
-                              color: theme.colorScheme.primary,
-                            ),
-                          )
-                        : _buildSettingCard(
-                            theme: theme,
-                            icon: Icons.memory,
-                            title: 'Local Model Status',
-                            subtitle: state.isDownloadingModel
-                                ? 'Downloading Gemma model (1.35 GB) - ${state.downloadProgress}%'
-                                : InferenceService.instance.isLocalModelLoaded
-                                ? 'Gemma model loaded and ready for offline use.'
-                                : 'Gemma model missing. Tap to download.',
-                            trailing: state.isDownloadingModel
-                                ? DownloadIndicator(
-                                    progress: state.downloadProgress,
-                                    size: DownloadIndicatorSize.small,
-                                    showPercentage: true,
-                                  )
-                                : InferenceService.instance.isLocalModelLoaded
-                                ? IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      color: Colors.red,
-                                    ),
-                                    onPressed: () {
-                                      showDialog(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          title: const Text('Delete Model'),
-                                          content: const Text(
-                                            'Are you sure you want to delete the local Gemma model (1.35 GB)?',
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx),
-                                              child: const Text('Cancel'),
-                                            ),
-                                            TextButton(
-                                              onPressed: () {
-                                                Navigator.pop(ctx);
-                                                ref
-                                                    .read(
-                                                      settingsProvider.notifier,
-                                                    )
-                                                    .deleteGemmaModel();
-                                              },
-                                              child: const Text(
-                                                'Delete',
-                                                style: TextStyle(
-                                                  color: Colors.red,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  )
-                                : const Icon(
-                                    Icons.download,
-                                    color: AppTheme.accent,
-                                  ),
-                            onTap: () {
-                              if (!InferenceService
-                                      .instance
-                                      .isLocalModelLoaded &&
-                                  !state.isDownloadingModel) {
-                                ref
-                                    .read(settingsProvider.notifier)
-                                    .downloadGemmaModel();
-                              }
-                            },
-                          ),
-                  ),
-
-                  _buildSectionHeader(
-                    theme,
-                    AppLocalizations.of(context)!.privacySecurity.toUpperCase(),
-                  ),
-                  ListView(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
                     ),
-                    children: [
-                      _buildSettingCard(
-                        theme: theme,
-                        icon: Icons.fingerprint,
-                        title: AppLocalizations.of(context)!.appLock,
-                        subtitle: 'Require authentication on startup',
-                        trailing: Switch(
-                          value: state.isAppLockEnabled,
-                          onChanged: (v) => ref
-                              .read(settingsProvider.notifier)
-                              .toggleAppLock(v),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.record_voice_over_outlined),
+                      title: const Text('Read replies aloud'),
+                      value: state.isTtsEnabled,
+                      onChanged: notifier.toggleTts,
+                    ),
+                  ],
+                ),
+
+                const _Section('Assistant'),
+                _Group(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.memory_rounded),
+                      title: const Text('Where it thinks'),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(value: 'local', label: Text('Phone')),
+                            ButtonSegment(
+                              value: 'hybrid',
+                              label: Text('Hybrid'),
+                            ),
+                            ButtonSegment(value: 'cloud', label: Text('Cloud')),
+                          ],
+                          selected: {state.inferenceStrategy},
+                          onSelectionChanged: (s) =>
+                              notifier.setInferenceStrategy(s.first),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      _buildSettingCard(
-                        theme: theme,
-                        icon: Icons.download_outlined,
-                        title: 'Export Data',
-                        subtitle: 'Save a backup of your DB and documents',
-                        trailing: const Icon(Icons.share, size: 20),
-                        onTap: () async {
+                    ),
+                    if (state.inferenceStrategy == 'local' && !modelLoaded)
+                      ListTile(
+                        leading: Icon(
+                          Icons.warning_amber_rounded,
+                          color: sp.warning,
+                        ),
+                        title: const Text('No on-phone model yet'),
+                        subtitle: const Text(
+                          'Download the model below, or switch to Hybrid or '
+                          'Cloud.',
+                        ),
+                      ),
+                    if (state.modelDownloadComplete)
+                      const ListTile(
+                        leading: Icon(Icons.restart_alt_rounded),
+                        title: Text('Download complete'),
+                        subtitle: Text('Restart the app to load the model.'),
+                      )
+                    else if (state.isDownloadingModel)
+                      ListTile(
+                        leading: const Icon(Icons.downloading_rounded),
+                        title: const Text('Downloading Gemma (1.35 GB)'),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: LinearProgressIndicator(
+                            value: state.downloadProgress / 100,
+                          ),
+                        ),
+                        trailing: Text(
+                          '${state.downloadProgress}%',
+                          style: Theme.of(context).textTheme.labelLarge!
+                              .copyWith(fontFeatures: AppTheme.tabular),
+                        ),
+                      )
+                    else if (modelLoaded)
+                      ListTile(
+                        leading: const Icon(Icons.offline_bolt_outlined),
+                        title: const Text('On-phone model ready'),
+                        subtitle: const Text('Gemma works without internet.'),
+                        trailing: IconButton(
+                          tooltip: 'Delete model',
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            color: cs.error,
+                          ),
+                          onPressed: () => _confirm(
+                            context,
+                            title: 'Delete the on-phone model?',
+                            body:
+                                'This frees 1.35 GB. You can download it again '
+                                'later.',
+                            action: 'Delete',
+                            onConfirm: notifier.deleteGemmaModel,
+                          ),
+                        ),
+                      )
+                    else
+                      ListTile(
+                        leading: const Icon(Icons.download_rounded),
+                        title: const Text('Download on-phone model'),
+                        subtitle: const Text(
+                          'Gemma, 1.35 GB. Use Wi-Fi. Lets the assistant work '
+                          'offline.',
+                        ),
+                        onTap: notifier.downloadGemmaModel,
+                      ),
+                  ],
+                ),
+
+                const _Section('Calendar'),
+                const _Group(children: [_CalendarIntegrationCard()]),
+
+                _Section(l10n.privacySecurity),
+                _Group(
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(Icons.fingerprint_rounded),
+                      title: Text(l10n.appLock),
+                      subtitle: const Text(
+                        'Ask for fingerprint or PIN on open',
+                      ),
+                      value: state.isAppLockEnabled,
+                      onChanged: notifier.toggleAppLock,
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.ios_share_rounded),
+                      title: const Text('Export a backup'),
+                      subtitle: const Text('Your tasks, notes and documents'),
+                      onTap: () async {
+                        try {
+                          final path = await notifier.exportData();
+                          // ignore: deprecated_member_use
+                          await Share.shareXFiles([
+                            XFile(path),
+                          ], text: 'Mobile Assistant backup');
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Export failed: $e')),
+                          );
+                        }
+                      },
+                    ),
+                    ListTile(
+                      leading: Icon(
+                        Icons.delete_forever_outlined,
+                        color: cs.error,
+                      ),
+                      title: Text(
+                        'Delete all data',
+                        style: TextStyle(color: cs.error),
+                      ),
+                      subtitle: const Text(
+                        'Tasks, chats, memories and documents',
+                      ),
+                      onTap: () => _confirm(
+                        context,
+                        title: 'Delete everything?',
+                        body:
+                            'All tasks, chat history, memories and documents '
+                            'are removed from this phone. This cannot be '
+                            'undone.',
+                        action: 'Delete everything',
+                        onConfirm: () async {
                           try {
-                            final path = await ref
-                                .read(settingsProvider.notifier)
-                                .exportData();
-                            // ignore: deprecated_member_use
-                            await Share.shareXFiles([
-                              XFile(path),
-                            ], text: 'Mobile Assistant Backup');
+                            await notifier.deleteAllData();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('All data deleted')),
+                            );
                           } catch (e) {
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(
-                              context,
-                            ).showSnackBar(const SnackBar(content: Text('')));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Delete failed: $e')),
+                            );
                           }
                         },
                       ),
-                      const SizedBox(height: 12),
-                      _buildSettingCard(
-                        theme: theme,
-                        icon: Icons.delete_forever,
-                        title: 'Delete All Data',
-                        subtitle: 'Wipe all local tasks, memories, documents',
-                        trailing: const Icon(
-                          Icons.warning,
-                          color: Colors.red,
-                          size: 20,
-                        ),
-                        onTap: () => _showDeleteConfirm(context, ref),
+                    ),
+                  ],
+                ),
+
+                const _Section('Help and feedback'),
+                _Group(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.bug_report_outlined),
+                      title: const Text('Report a problem'),
+                      subtitle: const Text('Opens a short form on GitHub'),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => _openIssueForm(
+                        context,
+                        ref,
+                        template: 'bug_report.yml',
+                        inferenceStrategy: state.inferenceStrategy,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 40),
-                ],
-              ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.lightbulb_outline_rounded),
+                      title: const Text('Suggest an idea'),
+                      subtitle: const Text('Opens a short form on GitHub'),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => _openIssueForm(
+                        context,
+                        ref,
+                        template: 'suggestion.yml',
+                      ),
+                    ),
+                  ],
+                ),
+
+                const _Section('About'),
+                _Group(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.info_outline_rounded),
+                      title: const Text('Version'),
+                      trailing: Text(
+                        ref.watch(appVersionProvider).value ?? '',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.article_outlined),
+                      title: const Text('Open-source licences'),
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: 'Mobile Assistant',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
     );
   }
 
-  void _showDeleteConfirm(BuildContext context, WidgetRef ref) {
-    showDialog(
+  static Future<void> _openIssueForm(
+    BuildContext context,
+    WidgetRef ref, {
+    required String template,
+    String? inferenceStrategy,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final version = await ref.read(appVersionProvider.future);
+    final opened = await openInBrowser(
+      issueFormUri(
+        template: template,
+        version: version,
+        inferenceStrategy: inferenceStrategy,
+      ),
+    );
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No browser found. Open github.com/usama-codes/mobile-assistant/issues instead.',
+          ),
+        ),
+      );
+    }
+  }
+
+  static void _confirm(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String action,
+    required VoidCallback onConfirm,
+  }) {
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete All Data?'),
-        content: const Text(
-          'This action is permanent and will delete all tasks, chat history, memories, and documents.',
-        ),
+        title: Text(title),
+        content: Text(body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             onPressed: () {
               Navigator.pop(ctx);
-              ref
-                  .read(settingsProvider.notifier)
-                  .deleteAllData()
-                  .then((_) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('All data deleted.')),
-                    );
-                  })
-                  .catchError((e) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('')));
-                  });
+              onConfirm();
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(action),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildThemeSelector(
-    BuildContext context,
-    WidgetRef ref,
-    ThemeData theme,
-    SettingsState state,
-  ) {
-    return Card(
-      color: theme.cardColor,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor),
-      ),
-      child: ListTile(
-        leading: Icon(Icons.brightness_6, color: theme.colorScheme.primary),
-        title: Text(
-          'Theme',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: theme.textTheme.bodyLarge?.color,
-          ),
-        ),
-        trailing: DropdownButton<ThemeMode>(
-          value: state.themeMode,
-          underline: const SizedBox(),
-          items: const [
-            DropdownMenuItem(value: ThemeMode.system, child: Text('System')),
-            DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
-            DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
-          ],
-          onChanged: (mode) {
-            if (mode != null) {
-              ref.read(settingsProvider.notifier).setThemeMode(mode);
-              MyApp.of(context).changeTheme(mode);
-            }
-          },
-        ),
-      ),
-    );
-  }
+class _Section extends StatelessWidget {
+  const _Section(this.title);
+  final String title;
 
-  Widget _buildSectionHeader(ThemeData theme, String title) {
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: theme.textTheme.bodySmall?.color,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.5,
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+      child: Text(title.toUpperCase(), style: AppTheme.typedKey(context)),
     );
   }
+}
 
-  Widget _buildSettingCard({
-    required ThemeData theme,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Widget trailing,
-    VoidCallback? onTap,
-  }) {
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
-      color: theme.cardColor,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: theme.colorScheme.primary, size: 22),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 15,
-            color: theme.textTheme.bodyLarge?.color,
-          ),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            subtitle,
-            style: TextStyle(
-              color: theme.textTheme.bodySmall?.color,
-              fontSize: 13,
-            ),
-          ),
-        ),
-        trailing: trailing,
-      ),
-    );
-  }
-
-  Widget _buildProfileHeader(BuildContext context, WidgetRef ref, ThemeData theme, UserProfile profile) {
-    final initial = profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?';
-    // Mask API key for display
-    String maskedApiKey = 'Not set';
-    if (profile.apiKey.length > 8) {
-      maskedApiKey = '${profile.apiKey.substring(0, 4)}...${profile.apiKey.substring(profile.apiKey.length - 4)}';
-    } else if (profile.apiKey.isNotEmpty) {
-      maskedApiKey = '***';
-    }
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          Row(
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) const Divider(indent: 56),
+            c,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends ConsumerWidget {
+  const _ProfileCard({required this.profile});
+  final UserProfile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final initial = profile.name.isNotEmpty
+        ? profile.name[0].toUpperCase()
+        : '?';
+    final key = profile.apiKey;
+    final masked = key.isEmpty
+        ? 'Not set, on-phone only'
+        : key.length > 8
+        ? '${key.substring(0, 4)}…${key.substring(key.length - 4)}'
+        : '••••';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 32,
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.2),
-                child: Text(
-                  initial,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile.name,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textTheme.bodyLarge?.color,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      profile.email,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Text(
-                    'Gemini API Key',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textTheme.bodySmall?.color,
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: cs.primaryContainer,
+                    foregroundColor: cs.onPrimaryContainer,
+                    child: Text(
+                      initial,
+                      style: t.titleLarge!.copyWith(
+                        color: cs.onPrimaryContainer,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    maskedApiKey,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 14,
-                      color: theme.textTheme.bodyLarge?.color,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(profile.name, style: t.titleMedium),
+                        if (profile.email.isNotEmpty)
+                          Text(profile.email, style: t.bodyMedium),
+                      ],
                     ),
                   ),
                 ],
               ),
-              TextButton.icon(
-                onPressed: () => _showEditProfileSheet(context, ref, theme, profile),
-                icon: const Icon(Icons.edit, size: 16),
-                label: const Text('Edit'),
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.primary,
-                  backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 88,
+                    child: Text(
+                      'GEMINI KEY',
+                      style: AppTheme.typedKey(context),
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: Text(
+                      masked,
+                      style: t.bodyMedium!.copyWith(
+                        color: cs.onSurface,
+                        fontFeatures: AppTheme.tabular,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _showEditProfileSheet(context, ref),
+                    child: const Text('Edit'),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  void _showEditProfileSheet(BuildContext context, WidgetRef ref, ThemeData theme, UserProfile profile) {
+  void _showEditProfileSheet(BuildContext context, WidgetRef ref) {
     final nameCtrl = TextEditingController(text: profile.name);
     final emailCtrl = TextEditingController(text: profile.email);
     final apiKeyCtrl = TextEditingController(text: profile.apiKey);
     final formKey = GlobalKey<FormState>();
-    bool obscureApiKey = true;
-    bool isValidating = false;
+    var obscureApiKey = true;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: theme.scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+        builder: (ctx, setState) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            0,
+            24,
+            MediaQuery.viewInsetsOf(ctx).bottom + 24,
           ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Edit Profile',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: theme.textTheme.bodyLarge?.color,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    TextFormField(
-                      controller: nameCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Full Name',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: emailCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Email Address',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: apiKeyCtrl,
-                      obscureText: obscureApiKey,
-                      decoration: InputDecoration(
-                        labelText: 'Gemini API Key',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            obscureApiKey ? Icons.visibility : Icons.visibility_off,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          onPressed: () => setState(() => obscureApiKey = !obscureApiKey),
-                        ),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Required';
-                        // Basic Gemini API key validation: starts with "AI" and is at least 39 characters
-                        if (!v.startsWith('AI')) return 'Invalid API key format (should start with "AI")';
-                        if (v.length < 39) return 'API key is too short';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        backgroundColor: theme.colorScheme.primary,
-                        foregroundColor: theme.colorScheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: isValidating ? null : () async {
-                        if (formKey.currentState!.validate()) {
-                          setState(() => isValidating = true);
-
-                          // Validate API key by making a test request
-                          final apiKey = apiKeyCtrl.text.trim();
-                          bool isValid = false;
-                          try {
-                            // Simple validation: check format
-                            if (apiKey.startsWith('AI') && apiKey.length >= 39) {
-                              isValid = true;
-                            }
-                          } catch (_) {
-                            isValid = false;
-                          }
-
-                          if (!ctx.mounted) return;
-                          setState(() => isValidating = false);
-
-                          if (isValid) {
-                            final newProfile = profile.copyWith(
-                              name: nameCtrl.text.trim(),
-                              email: emailCtrl.text.trim(),
-                              apiKey: apiKey,
-                            );
-                            // Live update dotenv
-                            dotenv.env['GEMINI_API_KEY'] = newProfile.apiKey;
-                            ref.read(settingsProvider.notifier).updateProfile(newProfile);
-                            Navigator.pop(ctx);
-                          } else {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              const SnackBar(
-                                content: Text('Invalid API key. Please check and try again.'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      child: isValidating
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Text(
-                              'Save Changes',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                    ),
-                  ],
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Edit profile',
+                  style: Theme.of(ctx).textTheme.headlineSmall,
                 ),
-              ),
+                const SizedBox(height: 24),
+                TextFormField(
+                  controller: nameCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Enter a name' : null,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email (optional)',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: apiKeyCtrl,
+                  obscureText: obscureApiKey,
+                  decoration: InputDecoration(
+                    labelText: 'Gemini API key (optional)',
+                    helperText: 'Leave empty to keep everything on the phone.',
+                    suffixIcon: IconButton(
+                      tooltip: obscureApiKey ? 'Show key' : 'Hide key',
+                      icon: Icon(
+                        obscureApiKey
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () =>
+                          setState(() => obscureApiKey = !obscureApiKey),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () {
+                    if (!formKey.currentState!.validate()) return;
+                    ref
+                        .read(settingsProvider.notifier)
+                        .updateProfile(
+                          profile.copyWith(
+                            name: nameCtrl.text.trim(),
+                            email: emailCtrl.text.trim(),
+                            apiKey: apiKeyCtrl.text.trim(),
+                          ),
+                        );
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
             ),
           ),
         ),
@@ -760,93 +570,52 @@ class SettingsScreen extends ConsumerWidget {
 // ── Calendar Integration Card ──────────────────────────────────────────────
 
 class _CalendarIntegrationCard extends ConsumerWidget {
-  const _CalendarIntegrationCard({required this.theme});
-  final ThemeData theme;
+  const _CalendarIntegrationCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusAsync = ref.watch(calendarStatusProvider);
+    final cs = Theme.of(context).colorScheme;
 
-    return Card(
-      color: theme.cardColor,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor),
+    return statusAsync.when(
+      loading: () => const ListTile(
+        leading: SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        title: Text('Checking calendar…'),
       ),
-      child: statusAsync.when(
-        loading: () => const ListTile(
-          leading: CircularProgressIndicator(strokeWidth: 2),
-          title: Text('Checking calendar…'),
-        ),
-        error: (_, __) => ListTile(
-          leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
-          title: const Text('Could not check calendar status'),
-        ),
-        data: (status) {
-          final icon = status.isReady
-              ? Icons.event_available
-              : status.issue == CalendarIssue.noPermission
-                  ? Icons.lock_outline
-                  : Icons.calendar_month_outlined;
-
-          final iconColor = status.isReady
-              ? Colors.green
-              : theme.colorScheme.primary;
-
-          final trailing = status.needsAction
-              ? TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.primary,
-                    backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+      error: (_, _) => ListTile(
+        leading: Icon(Icons.error_outline_rounded, color: cs.error),
+        title: const Text('Could not check the calendar'),
+      ),
+      data: (status) {
+        final icon = status.isReady
+            ? Icons.event_available_outlined
+            : status.issue == CalendarIssue.noPermission
+            ? Icons.lock_outline_rounded
+            : Icons.calendar_month_outlined;
+        return ListTile(
+          leading: Icon(icon),
+          title: const Text('Phone calendar'),
+          subtitle: Text(status.description),
+          trailing: status.needsAction
+              ? FilledButton.tonal(
                   onPressed: () async {
                     if (status.actionMode == CalendarAction.requestPermission) {
                       await CalendarStatusService.instance.requestPermission();
                       ref.invalidate(calendarStatusProvider);
-                    } else if (status.actionMode == CalendarAction.openAccountSettings) {
-                      await CalendarStatusService.instance.openAccountSettings();
+                    } else if (status.actionMode ==
+                        CalendarAction.openAccountSettings) {
+                      await CalendarStatusService.instance
+                          .openAccountSettings();
                     }
                   },
                   child: Text(status.actionLabel ?? 'Fix'),
                 )
-              : null;
-
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: iconColor, size: 22),
-            ),
-            title: Text(
-              'Google Calendar',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-                color: theme.textTheme.bodyLarge?.color,
-              ),
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                status.description,
-                style: TextStyle(
-                  color: theme.textTheme.bodySmall?.color,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-            trailing: trailing,
-          );
-        },
-      ),
+              : null,
+        );
+      },
     );
   }
 }

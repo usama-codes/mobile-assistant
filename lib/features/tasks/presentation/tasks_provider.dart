@@ -28,18 +28,14 @@ class TasksNotifier extends _$TasksNotifier {
   @override
   Stream<List<TaskItem>> build() {
     final repo = ref.watch(taskRepositoryProvider);
+    // Every task, open and done; screens pick what they show.
     return repo.watchTasks().map((tasks) {
-      // Filter out completed tasks (show all in provider; screen filters)
-      final activeTasks = tasks.where((t) => !t.completed).toList();
-
       // Sort: earliest deadline first, then highest priority
-      activeTasks.sort((a, b) {
+      return [...tasks]..sort((a, b) {
         final dateCompare = a.dueDate.compareTo(b.dueDate);
         if (dateCompare != 0) return dateCompare;
         return b.priority.index.compareTo(a.priority.index);
       });
-
-      return activeTasks;
     });
   }
 

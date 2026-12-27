@@ -1,4 +1,4 @@
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart';
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/features/memory/domain/repositories/memory_repository.dart';
 
@@ -9,50 +9,53 @@ class MemoryTool implements AgentTool {
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
-      'remember_fact',
-      'Save a fact or user preference to long-term memory',
-      Schema(
-        SchemaType.object,
+      name: 'remember_fact',
+      description: 'Save a fact or user preference to long-term memory',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
           'fact': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'The fact to remember',
           ),
           'importance': Schema(
-            SchemaType.number,
+            type: SchemaType.number,
             description: '0.0 to 1.0, default 0.5',
           ),
           'is_sensitive': Schema(
-            SchemaType.boolean,
+            type: SchemaType.boolean,
             description: 'Encrypt if true',
           ),
         },
-        requiredProperties: ['fact'],
+        required: ['fact'],
       ),
     ),
     FunctionDeclaration(
-      'forget_fact',
-      'Delete a previously saved memory by its id',
-      Schema(
-        SchemaType.object,
+      name: 'forget_fact',
+      description: 'Delete a previously saved memory by its id',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'id': Schema(SchemaType.integer, description: 'Memory id to delete'),
+          'id': Schema(
+            type: SchemaType.integer,
+            description: 'Memory id to delete',
+          ),
         },
-        requiredProperties: ['id'],
+        required: ['id'],
       ),
     ),
     FunctionDeclaration(
-      'search_memory',
-      'Semantically search saved memories for a query',
-      Schema(
-        SchemaType.object,
+      name: 'search_memory',
+      description: 'Semantically search saved memories for a query',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
           'query': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'Natural language query',
           ),
         },
-        requiredProperties: ['query'],
+        required: ['query'],
       ),
     ),
   ];

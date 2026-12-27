@@ -1,105 +1,99 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_assistant/core/theme/app_theme.dart';
 import 'package:mobile_assistant/shared/models/agent_step.dart';
+import 'package:mobile_assistant/shared/widgets/specimen.dart';
 
-/// Inline card rendered in the chat message list when the agent executes a tool.
+/// A one-line row in the chat for each step the assistant takes: running,
+/// filed, or failed.
 class AgentActionCard extends StatelessWidget {
   const AgentActionCard({required this.step, super.key});
   final AgentStep step;
 
-  static IconData _iconFor(String description) {
-    final d = description.toLowerCase();
-    if (d.contains('task')) return Icons.check_circle_outline_rounded;
-    if (d.contains('memory') || d.contains('remember')) {
-      return Icons.psychology_outlined;
-    }
-    if (d.contains('document') || d.contains('doc')) {
-      return Icons.description_outlined;
-    }
-    if (d.contains('calendar') || d.contains('event')) {
-      return Icons.event_outlined;
-    }
-    if (d.contains('plan')) return Icons.account_tree_outlined;
-    if (d.contains('search')) return Icons.search_rounded;
-    if (d.contains('delete') || d.contains('forget')) {
-      return Icons.delete_outline_rounded;
-    }
-    return Icons.bolt_rounded;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isCompleted = step.isCompleted;
-    final hasError =
-        step.result != null &&
-        (step.result!.toLowerCase().contains('error') ||
-            step.result!.toLowerCase().contains('fail'));
+    final cs = Theme.of(context).colorScheme;
+    final sp = Specimen.of(context);
+    final t = Theme.of(context).textTheme;
+    final kind = kindForAction(step.description);
+    final done = step.isCompleted;
+    final wrote =
+        kind != ItemKind.note &&
+        !RegExp(
+          r'search|find|list|get|read|look',
+        ).hasMatch(step.description.toLowerCase());
+    final result = step.result;
+    final failed =
+        result != null &&
+        (result.toLowerCase().contains('error') ||
+            result.toLowerCase().contains('fail'));
 
-    final color = hasError
-        ? AppTheme.priorityCritical
-        : isCompleted
-        ? AppTheme.accent
-        : AppTheme.textDisabled;
+    final Widget lead = !done
+        ? SizedBox.square(
+            dimension: 24,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          )
+        : failed
+        ? Icon(Icons.error_outline_rounded, color: sp.critical, size: 24)
+        : KindSwatch(kind: kind);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          color: sp.label,
           borderRadius: BorderRadius.circular(AppTheme.radiusM),
           border: Border.all(
-            color: isCompleted
-                ? color.withValues(alpha: 0.3)
-                : Theme.of(context).colorScheme.outline,
+            color: failed ? sp.critical : cs.outlineVariant,
           ),
         ),
-        child: Row(
-          children: [
-            // Icon / spinner
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: isCompleted
-                  ? Icon(_iconFor(step.description), size: 18, color: color)
-                  : const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.5,
-                        color: AppTheme.accent,
-                      ),
-                    ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    step.description,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (step.result != null) ...[
-                    const SizedBox(height: 2),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              lead,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      step.result!,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: hasError ? AppTheme.priorityCritical : color,
-                      ),
+                      step.description,
+                      style: t.titleSmall,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (result != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        result,
+                        style: t.bodySmall!.copyWith(
+                          color: failed ? sp.critical : null,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+              if (done && !failed) ...[
+                const SizedBox(width: 8),
+                Text(
+                  wrote ? 'FILED' : 'DONE',
+                  style: AppTheme.typedKey(
+                    context,
+                  ).copyWith(color: wrote ? sp.stamp : null),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

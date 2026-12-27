@@ -1,7 +1,8 @@
 import 'package:flutter_gemma/flutter_gemma.dart' hide Tool;
 import 'package:flutter_gemma_mediapipe/flutter_gemma_mediapipe.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
+import 'package:mobile_assistant/core/services/gemini_chat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum InferenceStrategy { cloudOnly, localOnly, hybrid }
@@ -18,7 +19,7 @@ class InferenceResponse {
   final String? text;
   final List<FunctionCall> functionCalls;
   final bool isLocal;
-  final ChatSession? cloudSession;
+  final GeminiChat? cloudSession;
 }
 
 class InferenceService {
@@ -96,7 +97,10 @@ class InferenceService {
       final chat = await model.createChat();
       try {
         await chat.addQueryChunk(
-          Message(text: 'System instruction: $systemInstruction\n\n$prompt', isUser: true),
+          Message(
+            text: 'System instruction: $systemInstruction\n\n$prompt',
+            isUser: true,
+          ),
         );
         final response = await chat.generateChatResponse();
         if (response is TextResponse) {
@@ -119,7 +123,7 @@ class InferenceService {
     required String cloudModelName,
     required String cloudApiKey,
     List<Tool>? tools,
-    ChatSession? existingCloudSession,
+    GeminiChat? existingCloudSession,
   }) async {
     final useLocal =
         strategy == InferenceStrategy.localOnly ||
@@ -229,23 +233,32 @@ class InferenceService {
     String modelName,
     String apiKey,
     List<Tool>? tools,
-    ChatSession? existingSession,
+    GeminiChat? existingSession,
   ) async {
     final session =
         existingSession ??
-        GenerativeModel(
-          model: modelName,
+        GeminiChat(
           apiKey: apiKey,
-          systemInstruction: Content.system(systemInstruction),
+          model: modelName,
+          systemInstruction: systemInstruction,
           tools: tools,
-        ).startChat(history: chatHistory);
+          history: chatHistory,
+        );
 
     logger.i('Running cloud inference with $modelName');
-    final response = await session.sendMessage(prompt);
+    final GenerateContentResponse response;
+    try {
+      response = await session
+          .send(prompt)
+          .timeout(const Duration(seconds: 30));
+    } catch (_) {
+      if (existingSession == null) session.close();
+      rethrow;
+    }
 
     return InferenceResponse(
       text: response.text,
-      functionCalls: response.functionCalls.toList(),
+      functionCalls: response.functionCalls,
       cloudSession: session,
     );
   }

@@ -8,10 +8,11 @@ import 'package:mobile_assistant/features/documents/domain/models/document_item.
 import 'package:mobile_assistant/features/documents/presentation/providers/document_providers.dart';
 import 'package:mobile_assistant/features/memory/domain/models/memory_fact.dart';
 import 'package:mobile_assistant/features/memory/presentation/providers/memory_providers.dart';
+import 'package:mobile_assistant/features/vault/presentation/add_document.dart';
 import 'package:mobile_assistant/shared/widgets/empty_state.dart';
+import 'package:mobile_assistant/shared/widgets/specimen.dart';
 
-/// The merged Memory + Documents tab.
-/// Two sub-views accessed via a segmented control: Documents | Insights.
+/// Documents and memories the assistant has kept, both stored on the phone.
 class VaultScreen extends ConsumerStatefulWidget {
   const VaultScreen({super.key});
 
@@ -20,101 +21,108 @@ class VaultScreen extends ConsumerStatefulWidget {
 }
 
 class _VaultScreenState extends ConsumerState<VaultScreen> {
-  int _selectedIndex = 0; // 0 = Documents, 1 = Insights
+  int _selectedIndex = 0; // 0 = Documents, 1 = Memories
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        title: Text('Vault', style: Theme.of(context).textTheme.titleLarge),
+        toolbarHeight: 64,
+        title: const Text('Vault'),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
+          preferredSize: const Size.fromHeight(64),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: _SegmentedControl(
-              selected: _selectedIndex,
-              labels: const ['Documents', 'Insights'],
-              onChanged: (i) => setState(() => _selectedIndex = i),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: 0,
+                    icon: Icon(Icons.description_outlined),
+                    label: Text('Documents'),
+                  ),
+                  ButtonSegment(
+                    value: 1,
+                    icon: Icon(Icons.bookmark_border_rounded),
+                    label: Text('Memories'),
+                  ),
+                ],
+                selected: {_selectedIndex},
+                onSelectionChanged: (s) =>
+                    setState(() => _selectedIndex = s.first),
+              ),
             ),
           ),
         ),
       ),
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 150),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
         child: _selectedIndex == 0
             ? const _DocumentsView(key: ValueKey('docs'))
             : const _InsightsView(key: ValueKey('insights')),
       ),
+      floatingActionButton: _selectedIndex == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => addDocument(context, ref),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add document'),
+            )
+          : null,
     );
   }
 }
 
-// ── Segmented Control ──────────────────────────────────────────────────────
-
-class _SegmentedControl extends StatelessWidget {
-  const _SegmentedControl({
-    required this.selected,
-    required this.labels,
-    required this.onChanged,
-  });
-  final int selected;
-  final List<String> labels;
-  final void Function(int) onChanged;
+/// A list of rows inside one label-white card, with a privacy line after it.
+class _RowCard extends StatelessWidget {
+  const _RowCard({required this.children, required this.footer});
+  final List<Widget> children;
+  final String footer;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppTheme.radiusM),
-      ),
-      child: Row(
-        children: List.generate(labels.length, (i) {
-          final isSelected = i == selected;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Theme.of(context).cardColor
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusS),
-                  border: isSelected
-                      ? Border.all(color: Theme.of(context).colorScheme.outline)
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    labels[i],
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.onSurface
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (i, c) in children.indexed) ...[
+                if (i > 0) const Divider(indent: 56),
+                c,
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+          child: Row(
+            children: [
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 16,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  footer,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            ),
-          );
-        }),
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-// ── Documents Sub-view ─────────────────────────────────────────────────────
+// ── Documents ──────────────────────────────────────────────────────────────
 
 class _DocumentsView extends ConsumerWidget {
   const _DocumentsView({super.key});
@@ -124,57 +132,28 @@ class _DocumentsView extends ConsumerWidget {
     final async = ref.watch(documentNotifierProvider);
 
     return async.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppTheme.accent),
-      ),
-      error: (e, _) => Center(
-        child: Text(
-          'Error: $e',
-          style: const TextStyle(color: AppTheme.priorityCritical),
-        ),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => EmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Documents could not be loaded',
+        subtitle: '$e',
       ),
       data: (docs) => docs.isEmpty
           ? const EmptyState(
-              icon: Icons.folder_open_outlined,
+              icon: Icons.description_outlined,
               title: 'No documents yet',
               subtitle:
-                  'Ask the assistant to save a document or scan one via chat.',
+                  'Scan a page or pick a PDF and it stays here, encrypted. '
+                  'The assistant can then answer questions about it.',
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              itemCount: docs.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (_, i) {
-                if (i == docs.length) {
-                  return const _PrivacyFooter();
-                }
-                return _DocumentTile(doc: docs[i]);
-              },
+          : _RowCard(
+              footer:
+                  'Documents are encrypted and stored on this phone. Opening '
+                  'one asks for your fingerprint or screen lock. In Hybrid or '
+                  'Cloud mode, asking about a document sends its text to '
+                  'Gemini.',
+              children: [for (final d in docs) _DocumentTile(doc: d)],
             ),
-    );
-  }
-}
-
-/// Persistent footer under the documents list — states the privacy claim
-/// in-product so a demo viewer sees the differentiator without being told.
-class _PrivacyFooter extends StatelessWidget {
-  const _PrivacyFooter();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.shield_outlined, size: 14, color: AppTheme.accent),
-          SizedBox(width: 6),
-          Text(
-            'All data stored locally, encrypted at rest',
-            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -183,143 +162,60 @@ class _DocumentTile extends ConsumerWidget {
   const _DocumentTile({required this.doc});
   final DocumentItem doc;
 
-  IconData _typeIcon() {
-    switch (doc.documentType.toLowerCase()) {
-      case 'pdf':
-        return Icons.picture_as_pdf_outlined;
-      case 'image':
-        return Icons.image_outlined;
-      default:
-        return Icons.description_outlined;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(AppTheme.radiusM),
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
+    return ListTile(
+      leading: const KindSwatch(kind: ItemKind.document, size: 28),
+      title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${doc.folder} · ${DateFormat('d MMM yyyy').format(doc.createdAt)}',
+        style: Theme.of(context).textTheme.bodySmall!.copyWith(
+          fontFeatures: AppTheme.tabular,
+        ),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppTheme.radiusS),
-          ),
-          child: Icon(
-            _typeIcon(),
-            size: 20,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        title: Text(
-          doc.title,
-          style: Theme.of(context).textTheme.bodyLarge,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${doc.folder} · ${DateFormat('d MMM yyyy').format(doc.createdAt)}',
-              style: Theme.of(context).textTheme.bodySmall,
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Document options',
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (v) async {
+          if (v == 'view') {
+            await _viewDocument(context, doc);
+          } else if (v == 'delete') {
+            ref.read(documentNotifierProvider.notifier).deleteDocument(doc.id);
+          }
+        },
+        itemBuilder: (ctx) => [
+          const PopupMenuItem(
+            value: 'view',
+            child: ListTile(
+              leading: Icon(Icons.open_in_new_rounded),
+              title: Text('Open'),
+              contentPadding: EdgeInsets.zero,
             ),
-            if (doc.isEncrypted) ...[
-              const SizedBox(height: 4),
-              const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.lock_outline_rounded,
-                    size: 12,
-                    color: AppTheme.accent,
-                  ),
-                  SizedBox(width: 4),
-                  Text(
-                    'Stored locally, encrypted',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.accent,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-        trailing: PopupMenuButton<String>(
-          icon: Icon(
-            Icons.more_vert_rounded,
-            size: 18,
-            color: Theme.of(context).disabledColor,
           ),
-          color: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusM),
+          PopupMenuItem(
+            value: 'delete',
+            child: ListTile(
+              leading: Icon(
+                Icons.delete_outline_rounded,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+              title: Text(
+                'Delete',
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+              contentPadding: EdgeInsets.zero,
+            ),
           ),
-          onSelected: (v) async {
-            if (v == 'view') {
-              await _viewDocument(context, doc);
-            } else if (v == 'delete') {
-              ref
-                  .read(documentNotifierProvider.notifier)
-                  .deleteDocument(doc.id);
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: 'view',
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.open_in_new_rounded,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'View',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.delete_outline_rounded,
-                    size: 16,
-                    color: AppTheme.priorityCritical,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Delete',
-                    style: TextStyle(color: AppTheme.priorityCritical),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        onTap: () => _viewDocument(context, doc),
+        ],
       ),
+      onTap: () => _viewDocument(context, doc),
     );
   }
 
   Future<void> _viewDocument(BuildContext context, DocumentItem doc) async {
     final auth = LocalAuthentication();
-    final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+    final canCheck =
+        await auth.canCheckBiometrics || await auth.isDeviceSupported();
 
     bool authenticated = false;
     if (canCheck) {
@@ -342,9 +238,9 @@ class _DocumentTile extends ConsumerWidget {
     // Read the content
     String content;
     try {
-      content = await ProviderScope.containerOf(context)
-          .read(documentRepositoryProvider)
-          .readDocumentContent(doc.filePath);
+      content = await ProviderScope.containerOf(
+        context,
+      ).read(documentRepositoryProvider).readDocumentContent(doc.filePath);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -359,30 +255,17 @@ class _DocumentTile extends ConsumerWidget {
   }
 
   void _showContent(BuildContext context, String title, String content) {
-    showDialog(
+    showDialog<void>(
       context: context,
-      barrierDismissible: true,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusL),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: Text(title),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
-            child: Text(
+            child: SelectableText(
               content,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 13,
+              style: Theme.of(ctx).textTheme.bodyMedium!.copyWith(
+                color: Theme.of(ctx).colorScheme.onSurface,
                 height: 1.6,
               ),
             ),
@@ -399,7 +282,7 @@ class _DocumentTile extends ConsumerWidget {
   }
 }
 
-// ── Insights (Memory) Sub-view ─────────────────────────────────────────────
+// ── Memories ───────────────────────────────────────────────────────────────
 
 class _InsightsView extends ConsumerWidget {
   const _InsightsView({super.key});
@@ -409,27 +292,24 @@ class _InsightsView extends ConsumerWidget {
     final async = ref.watch(memoryNotifierProvider);
 
     return async.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppTheme.accent),
-      ),
-      error: (e, _) => Center(
-        child: Text(
-          'Error: $e',
-          style: const TextStyle(color: AppTheme.priorityCritical),
-        ),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => EmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Memories could not be loaded',
+        subtitle: '$e',
       ),
       data: (memories) => memories.isEmpty
           ? const EmptyState(
-              icon: Icons.psychology_outlined,
-              title: 'No insights yet',
+              icon: Icons.bookmark_border_rounded,
+              title: 'Nothing remembered yet',
               subtitle:
-                  'The assistant learns about you during conversations and\nsaves facts here.',
+                  'Tell the assistant "remember that…" and it keeps the fact '
+                  'here for later answers.',
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              itemCount: memories.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (_, i) => _MemoryCard(fact: memories[i]),
+          : _RowCard(
+              footer:
+                  'Memories stay on this phone. Swipe one away to forget it.',
+              children: [for (final m in memories) _MemoryCard(fact: m)],
             ),
     );
   }
@@ -441,74 +321,37 @@ class _MemoryCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final importance = fact.importance.clamp(0.0, 1.0);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(AppTheme.radiusM),
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
+    final cs = Theme.of(context).colorScheme;
+    return Dismissible(
+      key: ValueKey('memory-${fact.id}'),
+      direction: DismissDirection.endToStart,
+      background: ColoredBox(
+        color: cs.errorContainer,
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 24),
+            child: Text(
+              'Forget',
+              style: TextStyle(
+                color: cs.onErrorContainer,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Importance indicator bar
-          Column(
-            children: [
-              const SizedBox(height: 3),
-              Container(
-                width: 3,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Color.lerp(
-                    Theme.of(context).colorScheme.outline,
-                    AppTheme.accent,
-                    importance,
-                  ),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-                ),
-              ),
-            ],
+      onDismissed: (_) =>
+          ref.read(memoryNotifierProvider.notifier).deleteMemory(fact.id),
+      child: ListTile(
+        leading: const KindSwatch(kind: ItemKind.memory, size: 28),
+        title: Text(fact.fact),
+        subtitle: Text(
+          DateFormat('d MMM yyyy').format(fact.createdAt),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(
+            fontFeatures: AppTheme.tabular,
           ),
-          const SizedBox(width: 14),
-
-          // Fact content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  fact.fact,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  DateFormat('d MMM yyyy').format(fact.createdAt),
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-              ],
-            ),
-          ),
-
-          // Dismiss button
-          GestureDetector(
-            onTap: () {
-              ref.read(memoryNotifierProvider.notifier).deleteMemory(fact.id);
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8, top: 2),
-              child: Icon(
-                Icons.close_rounded,
-                size: 16,
-                color: Theme.of(context).disabledColor,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

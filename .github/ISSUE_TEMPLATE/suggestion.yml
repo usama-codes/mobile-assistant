@@ -1,0 +1,21 @@
+name: Suggest an idea
+description: Something the app could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do?
+      placeholder: Let me set a reminder time on a task, not only a due date.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you with?
+      description: A real situation helps more than a feature name.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings → About.

@@ -1,0 +1,48 @@
+name: Report a problem
+description: Something in the app doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Issues are public, so leave out your Gemini key, document text and anything else private.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      placeholder: I asked it to add a dentist appointment and it said the calendar wasn't available.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      placeholder: |
+        1. Open Chat
+        2. Type "Dentist on Friday at 3pm"
+        3. Tap Add to calendar
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where the assistant thinks
+      description: Settings → Assistant.
+      options:
+        - Phone
+        - Hybrid
+        - Cloud
+        - Not sure
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings → About.
+      placeholder: 1.0.0
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16

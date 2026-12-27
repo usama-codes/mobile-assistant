@@ -121,3 +121,10 @@ app.*.symbols
 # env files
 .env
 .env.*
+.idea/
+.env
+.impeccable/
+
+# Local debugging leftovers
+logcat_dump.txt
+temp_*
