@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mobile Assistant: a private personal assistant for Android</title>
+  <meta name="description" content="A free Android assistant for tasks, calendar events, expenses, documents and notes. It drafts each item for you to check before saving, and can run entirely on your phone.">
+  <link rel="canonical" href="https://usama-codes.github.io/mobile-assistant/">
+  <meta name="theme-color" content="#f4f5f0">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Mobile Assistant: a private personal assistant for Android">
+  <meta property="og:description" content="Tasks, events, expenses and notes from plain words. You check every item before it's saved, and it can run entirely on your phone.">
+  <meta property="og:url" content="https://usama-codes.github.io/mobile-assistant/">
+  <meta property="og:image" content="https://usama-codes.github.io/mobile-assistant/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/AtkinsonNext-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Mobile Assistant",
+    "operatingSystem": "Android 7.0 or newer (64-bit)",
+    "applicationCategory": "ProductivityApplication",
+    "description": "A personal assistant for tasks, calendar events, expenses, documents and notes that drafts each item for you to check and can run on the phone.",
+    "url": "https://usama-codes.github.io/mobile-assistant/",
+    "downloadUrl": "https://github.com/usama-codes/mobile-assistant/releases/latest",
+    "softwareVersion": "1.0.0",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./">
+        <img src="img/icon-192.png" alt="" width="32" height="32">
+        Mobile Assistant
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#privacy">Your data</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/usama-codes/mobile-assistant">GitHub</a>
+      </nav>
+      <a class="btn btn-primary btn-small" href="https://github.com/usama-codes/mobile-assistant/releases/latest/download/mobile-assistant.apk">Download</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <span class="key eyebrow">Free for Android</span>
+          <h1>Say it once. Check it. It's filed.</h1>
+          <p class="lede">Tell Mobile Assistant about an appointment, a task or something you paid for, in your own words. It drafts each one as a label you check before anything is saved, and it can run entirely on your phone.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/usama-codes/mobile-assistant/releases/latest/download/mobile-assistant.apk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+              Download the APK
+            </a>
+            <a class="btn btn-quiet" href="https://github.com/usama-codes/mobile-assistant">View the source</a>
+          </div>
+          <p class="meta key">Version 1.0.0 · Android 7.0+ · 64-bit · No account</p>
+        </div>
+
+        <div class="demo" aria-labelledby="demo-heading">
+          <h2 id="demo-heading" class="key" style="margin:0 0 14px;color:var(--muted)">What a sentence becomes</h2>
+          <p class="said" id="said">Dentist on Friday at 3pm at Smile Clinic</p>
+          <article class="label" id="label" style="--kind: var(--event)" aria-live="polite">
+            <div class="label-head">
+              <span class="swatch" aria-hidden="true"></span>
+              <span class="key" id="label-kind">Event</span>
+            </div>
+            <p class="label-title" id="label-title">Dentist</p>
+            <dl id="label-fields">
+              <dt>When</dt><dd>Fri 1 Jan, 15:00</dd>
+              <dt>Where</dt><dd>Smile Clinic</dd>
+            </dl>
+            <div class="label-actions">
+              <button class="btn btn-quiet btn-small" type="button" id="discard">Discard</button>
+              <button class="btn btn-primary btn-small" type="button" id="file">Add to calendar</button>
+            </div>
+            <span class="stamp key" id="stamp" aria-hidden="true">Filed</span>
+          </article>
+          <div class="samples">
+            <p id="samples-label">Try another:</p>
+            <div class="chips" role="group" aria-labelledby="samples-label">
+              <button class="chip" type="button" data-sample="0" aria-pressed="true">Dentist on Friday at 3pm</button>
+              <button class="chip" type="button" data-sample="1" aria-pressed="false">Renew my passport by the 15th</button>
+              <button class="chip" type="button" data-sample="2" aria-pressed="false">Paid 2,400 for groceries</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="features" class="section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>One place for the small things you'd otherwise forget</h2>
+          <p>Talk or type. Each kind of item has its own colour in the app, so you can tell them apart at a glance.</p>
+        </div>
+        <ul class="features">
+          <li class="feature" style="--kind: var(--event)">
+            <span class="key"><span class="swatch" aria-hidden="true"></span>Events</span>
+            <h3>Goes straight into your calendar</h3>
+            <p>Appointments land in the calendar you already use, with the time and place filled in.</p>
+          </li>
+          <li class="feature" style="--kind: var(--task)">
+            <span class="key"><span class="swatch" aria-hidden="true"></span>Tasks</span>
+            <h3>Due dates and repeats</h3>
+            <p>"Pay rent on the 1st every month" becomes a repeating task with a reminder.</p>
+          </li>
+          <li class="feature" style="--kind: var(--expense)">
+            <span class="key"><span class="swatch" aria-hidden="true"></span>Expenses</span>
+            <h3>Spending, logged as you go</h3>
+            <p>Say what you paid and where. It keeps the amount, the shop and the category.</p>
+          </li>
+          <li class="feature" style="--kind: var(--document)">
+            <span class="key"><span class="swatch" aria-hidden="true"></span>Documents</span>
+            <h3>Ask about your papers</h3>
+            <p>Scan a page or add a PDF, then ask questions about it. Documents are stored encrypted.</p>
+          </li>
+          <li class="feature" style="--kind: var(--memory)">
+            <span class="key"><span class="swatch" aria-hidden="true"></span>Memory</span>
+            <h3>Remembers what matters to you</h3>
+            <p>Preferences and facts you mention are kept, and you can read or forget each one.</p>
+          </li>
+          <li class="feature" style="--kind: var(--note)">
+            <span class="key"><span class="swatch" aria-hidden="true"></span>Voice</span>
+            <h3>Hands-free when you need it</h3>
+            <p>Speak instead of typing and have replies read aloud. Works in English and Urdu.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>You choose where it thinks</h2>
+          <p>Everything you save stays on your phone. The only question is where replies are worked out.</p>
+        </div>
+        <div class="modes">
+          <div class="mode">
+            <span class="key" style="color:var(--task)">Phone</span>
+            <h3>Fully private</h3>
+            <p>A model of about 1.35 GB runs on the phone. Works offline.</p>
+            <p class="leaves"><strong>Leaves the phone</strong>Nothing.</p>
+          </div>
+          <div class="mode">
+            <span class="key" style="color:var(--event)">Hybrid</span>
+            <h3>Private first</h3>
+            <p>Uses the phone model when it's downloaded, and Gemini otherwise.</p>
+            <p class="leaves"><strong>Leaves the phone</strong>Only messages answered by Gemini, with the context they need.</p>
+          </div>
+          <div class="mode">
+            <span class="key" style="color:var(--expense)">Cloud</span>
+            <h3>Fastest replies</h3>
+            <p>Uses Google's Gemini with your own free key from Google AI Studio.</p>
+            <p class="leaves"><strong>Leaves the phone</strong>Your messages and their context, including a saved document's text when you ask about it.</p>
+          </div>
+        </div>
+        <p class="note">Google's free tier may use what you send to improve its products, so use Phone mode for anything sensitive. There are no ads, no analytics and no account. <a href="privacy.html">Read the privacy policy</a>.</p>
+      </div>
+    </section>
+
+    <section class="section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Install it in a couple of minutes</h2>
+          <p>Mobile Assistant isn't on Google Play. You install it straight from this site.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3>Download the APK</h3>
+            <p>Tap <a href="https://github.com/usama-codes/mobile-assistant/releases/latest/download/mobile-assistant.apk">Download</a> on your phone. The file is about 230 MB.</p>
+          </li>
+          <li>
+            <h3>Allow the install</h3>
+            <p>Open the file. Android asks once whether your browser may install apps; allow it, then tap Install.</p>
+          </li>
+          <li>
+            <h3>Pick where it thinks</h3>
+            <p>Paste a free <a href="https://aistudio.google.com/apikey">Gemini key</a>, or download the phone model in Settings and keep everything offline.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Questions</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Is it really free?</summary>
+            <p>Yes. There's no server, subscription or account. Cloud replies use your own Gemini key within Google's free limits, and Phone mode costs nothing at all.</p>
+          </details>
+          <details>
+            <summary>Why does Android warn me about installing it?</summary>
+            <p>Android shows that warning for any app installed from outside Google Play. The full source code is public on GitHub, and every release is signed with the same key, so updates install over the previous version.</p>
+          </details>
+          <details>
+            <summary>Does it work without internet?</summary>
+            <p>Yes, in Phone mode once the model is downloaded. Calendar, tasks, expenses and documents all work offline.</p>
+          </details>
+          <details>
+            <summary>Which phones does it run on?</summary>
+            <p>Android 7.0 or newer on a 64-bit phone, which covers nearly every phone sold since 2017. Phone mode needs about 1.4 GB of free space for the model.</p>
+          </details>
+          <details>
+            <summary>Will it save things without asking?</summary>
+            <p>No. Every event, task, expense or memory appears as a label first. Nothing is saved until you tap to confirm, and you can edit or discard it.</p>
+          </details>
+          <details>
+            <summary>How do I update it?</summary>
+            <p>Download the newest APK from this page and install it over the old one. Your data stays where it is.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap" style="padding-bottom:80px">
+      <div class="feedback" id="feedback">
+        <div>
+          <h2>Found a problem, or have an idea?</h2>
+          <p>Open an issue on GitHub. Each one has a short form, and you can open it from the app too, in Settings → Help and feedback. For anything that could expose someone's data, <a href="https://github.com/usama-codes/mobile-assistant/security/advisories/new">report it privately</a>.</p>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/usama-codes/mobile-assistant/issues/new?template=bug_report.yml">Report a problem</a>
+          <a class="btn btn-quiet" href="https://github.com/usama-codes/mobile-assistant/issues/new?template=suggestion.yml">Suggest an idea</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>Mobile Assistant, made by usama-codes</span>
+      <nav aria-label="Footer">
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/usama-codes/mobile-assistant/releases">All releases</a>
+        <a href="https://github.com/usama-codes/mobile-assistant/issues">Issues</a>
+        <a href="https://github.com/usama-codes/mobile-assistant">Source</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="demo.js" defer></script>
+</body>
+</html>
