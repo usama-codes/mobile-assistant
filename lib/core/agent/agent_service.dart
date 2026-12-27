@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart';
 import 'package:mobile_assistant/core/agent/tool_registry.dart';
 import 'package:mobile_assistant/core/agent/tools/calendar_tool.dart';
 import 'package:mobile_assistant/core/agent/tools/document_tool.dart';
@@ -18,26 +18,28 @@ class AgentService {
     return Tool(
       functionDeclarations: [
         FunctionDeclaration(
-          'create_execution_plan',
-          'State a multi-step execution plan before executing complex requests',
-          Schema(
-            SchemaType.object,
+          name: 'create_execution_plan',
+          description:
+              'State a multi-step execution plan before executing complex requests',
+          parameters: Schema(
+            type: SchemaType.object,
             properties: {
               'steps': Schema(
-                SchemaType.array,
-                items: Schema(SchemaType.string),
+                type: SchemaType.array,
+                items: Schema(type: SchemaType.string),
               ),
             },
-            requiredProperties: ['steps'],
+            required: ['steps'],
           ),
         ),
         FunctionDeclaration(
-          'ask_user',
-          'Ask the user a clarifying question to resolve ambiguity',
-          Schema(
-            SchemaType.object,
-            properties: {'question': Schema(SchemaType.string)},
-            requiredProperties: ['question'],
+          name: 'ask_user',
+          description:
+              'Ask the user a clarifying question to resolve ambiguity',
+          parameters: Schema(
+            type: SchemaType.object,
+            properties: {'question': Schema(type: SchemaType.string)},
+            required: ['question'],
           ),
         ),
         // Aggregate from registry
@@ -57,7 +59,7 @@ class AgentService {
     for (final tool in registry.allTools) {
       if (tool.canHandle(call.name)) {
         try {
-          final result = await tool.execute(call.name, call.args);
+          final result = await tool.execute(call.name, call.args ?? const {});
           return {'result': result};
         } catch (e) {
           var msg = e.toString();

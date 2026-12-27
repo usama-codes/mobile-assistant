@@ -1,4 +1,4 @@
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart';
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/features/tasks/data/task_repository.dart';
 import 'package:mobile_assistant/shared/models/priority.dart';
@@ -11,81 +11,81 @@ class TaskTool implements AgentTool {
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
-      'create_task',
-      'Create a new task for the user',
-      Schema(
-        SchemaType.object,
+      name: 'create_task',
+      description: 'Create a new task for the user',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'title': Schema(SchemaType.string, description: 'Task title'),
+          'title': Schema(type: SchemaType.string, description: 'Task title'),
           'description': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'Optional details',
           ),
           'dueDate': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'ISO8601 datetime string',
           ),
           'priority': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'low, medium, high, or critical',
           ),
           'recurrenceRule': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description:
                 'RRULE string e.g. FREQ=DAILY, FREQ=WEEKLY, FREQ=MONTHLY',
           ),
         },
-        requiredProperties: ['title'],
+        required: ['title'],
       ),
     ),
     FunctionDeclaration(
-      'edit_task',
-      'Edit an existing task by id',
-      Schema(
-        SchemaType.object,
+      name: 'edit_task',
+      description: 'Edit an existing task by id',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'id': Schema(SchemaType.integer, description: 'Task id'),
-          'title': Schema(SchemaType.string),
-          'description': Schema(SchemaType.string),
+          'id': Schema(type: SchemaType.integer, description: 'Task id'),
+          'title': Schema(type: SchemaType.string),
+          'description': Schema(type: SchemaType.string),
           'dueDate': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'ISO8601 datetime string',
           ),
           'priority': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'low, medium, high, or critical',
           ),
         },
-        requiredProperties: ['id'],
+        required: ['id'],
       ),
     ),
     FunctionDeclaration(
-      'complete_task',
-      'Mark a task as completed',
-      Schema(
-        SchemaType.object,
-        properties: {'id': Schema(SchemaType.integer)},
-        requiredProperties: ['id'],
+      name: 'complete_task',
+      description: 'Mark a task as completed',
+      parameters: Schema(
+        type: SchemaType.object,
+        properties: {'id': Schema(type: SchemaType.integer)},
+        required: ['id'],
       ),
     ),
     FunctionDeclaration(
-      'delete_task',
-      'Permanently delete a task',
-      Schema(
-        SchemaType.object,
-        properties: {'id': Schema(SchemaType.integer)},
-        requiredProperties: ['id'],
+      name: 'delete_task',
+      description: 'Permanently delete a task',
+      parameters: Schema(
+        type: SchemaType.object,
+        properties: {'id': Schema(type: SchemaType.integer)},
+        required: ['id'],
       ),
     ),
     FunctionDeclaration(
-      'get_overdue_tasks',
-      'List all overdue incomplete tasks',
-      Schema(SchemaType.object, properties: {}),
+      name: 'get_overdue_tasks',
+      description: 'List all overdue incomplete tasks',
+      parameters: Schema(type: SchemaType.object, properties: {}),
     ),
     FunctionDeclaration(
-      'get_workload',
-      'Get total number of pending tasks',
-      Schema(SchemaType.object, properties: {}),
+      name: 'get_workload',
+      description: 'Get total number of pending tasks',
+      parameters: Schema(type: SchemaType.object, properties: {}),
     ),
   ];
 

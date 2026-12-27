@@ -5,11 +5,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:mobile_assistant/core/services/profile_service.dart';
-import 'package:google_generative_ai/google_generative_ai.dart'
-    as gen_ai
-    show ChatSession;
-import 'package:google_generative_ai/google_generative_ai.dart'
-    hide ChatSession;
+import 'package:googleai_dart/googleai_dart.dart' hide File;
+import 'package:mobile_assistant/core/services/gemini_chat.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_assistant/core/agent/action_extractor.dart';
 import 'package:mobile_assistant/core/agent/agent_service.dart';
@@ -172,7 +169,7 @@ class ChatNotifier extends _$ChatNotifier {
   /// Turns a model tool call that writes something into a label for the
   /// user to check. Returns null for tools that only read.
   ActionProposal? _proposalFromFunctionCall(FunctionCall call) {
-    final args = call.args;
+    final args = call.args ?? const <String, dynamic>{};
     String? text(String key) {
       final v = args[key];
       return v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -287,22 +284,28 @@ class ChatNotifier extends _$ChatNotifier {
     switch (proposal.action) {
       case 'create_calendar_event':
         return agentService.dispatchFunctionCall(
-          FunctionCall('create_calendar_event', proposal.toCalendarParams()),
+          FunctionCall(
+            name: 'create_calendar_event',
+            args: proposal.toCalendarParams(),
+          ),
         );
       case 'create_task':
         return agentService.dispatchFunctionCall(
-          FunctionCall('create_task', proposal.toTaskParams()),
+          FunctionCall(name: 'create_task', args: proposal.toTaskParams()),
         );
       case 'log_expense':
         return agentService.dispatchFunctionCall(
-          FunctionCall('log_expense', proposal.toExpenseParams()),
+          FunctionCall(name: 'log_expense', args: proposal.toExpenseParams()),
         );
       case 'remember_fact':
         return agentService.dispatchFunctionCall(
-          FunctionCall('remember_fact', {
-            ...proposal.rawParams,
-            'fact': proposal.title,
-          }),
+          FunctionCall(
+            name: 'remember_fact',
+            args: {
+              ...proposal.rawParams,
+              'fact': proposal.title,
+            },
+          ),
         );
       default:
         return {'error': 'Unknown action: ${proposal.action}'};
@@ -382,12 +385,23 @@ class ChatNotifier extends _$ChatNotifier {
 
       for (final modelName in fallbackModels) {
         try {
-          final model = GenerativeModel(model: modelName, apiKey: apiKey);
-          response = await model.generateContent([
-            Content.text(
-              "Generate a short, 2-4 word title for this chat based on the user's first message: '$firstMessage'. Only return the title.",
-            ),
-          ]);
+          final client = geminiClient(apiKey);
+          try {
+            response = await client.models
+                .generateContent(
+                  model: modelName,
+                  request: GenerateContentRequest(
+                    contents: [
+                      Content.text(
+                        "Generate a short, 2-4 word title for this chat based on the user's first message: '$firstMessage'. Only return the title.",
+                      ),
+                    ],
+                  ),
+                )
+                .timeout(const Duration(seconds: 20));
+          } finally {
+            client.close();
+          }
           break;
         } catch (e) {
           logger.e('Chat Title Model $modelName failed', error: e);
@@ -448,6 +462,7 @@ class ChatNotifier extends _$ChatNotifier {
   Future<void> _generateAssistantResponse() async {
     state = state.copyWith(isGenerating: true);
 
+    GeminiChat? aiChatSession;
     try {
       // Lazy-load Gemma on first inference (deferred from startup).
       await InferenceService.instance.warmUp();
@@ -538,7 +553,6 @@ $documentContext
         'gemini-flash-latest',
       ];
       InferenceResponse? inferenceResponse;
-      gen_ai.ChatSession? aiChatSession;
       Exception? lastException;
 
       final chatHistory = state.messages
@@ -547,12 +561,15 @@ $documentContext
             if (m.attachmentPath != null &&
                 File(m.attachmentPath!).existsSync()) {
               final bytes = File(m.attachmentPath!).readAsBytesSync();
-              return Content(m.isUser ? 'user' : 'model', [
-                TextPart(m.content),
-                DataPart('image/jpeg', bytes),
-              ]);
+              return Content(
+                role: m.isUser ? 'user' : 'model',
+                parts: [TextPart(m.content), Part.bytes(bytes, 'image/jpeg')],
+              );
             }
-            return Content(m.isUser ? 'user' : 'model', [TextPart(m.content)]);
+            return Content(
+              role: m.isUser ? 'user' : 'model',
+              parts: [TextPart(m.content)],
+            );
           })
           .toList();
 
@@ -561,9 +578,9 @@ $documentContext
       if (lastMsg.attachmentPath != null &&
           File(lastMsg.attachmentPath!).existsSync()) {
         final bytes = File(lastMsg.attachmentPath!).readAsBytesSync();
-        requestContent = Content.multi([
+        requestContent = Content.user([
           TextPart(prompt),
-          DataPart('image/jpeg', bytes),
+          Part.bytes(bytes, 'image/jpeg'),
         ]);
       } else {
         requestContent = Content.text(prompt);
@@ -672,19 +689,19 @@ $documentContext
 
       while (currentFunctionCalls.isNotEmpty && aiChatSession != null) {
         final calls = currentFunctionCalls.toList();
-        final functionResponses = <FunctionResponse>[];
+        final functionResponses = <Part>[];
         var discarded = false;
 
         for (final call in calls) {
           if (call.name == 'create_execution_plan') {
-            final steps = call.args['steps'] as List<dynamic>? ?? [];
+            final steps = call.args?['steps'] as List<dynamic>? ?? [];
             final plan = List<AgentStep>.from(state.currentPlan);
             for (final step in steps) {
               plan.add(AgentStep('Plan: $step'));
             }
             state = state.copyWith(currentPlan: plan);
             functionResponses.add(
-              FunctionResponse(call.name, {
+              functionResponsePart(call, {
                 'result': 'Plan acknowledged by user interface.',
               }),
             );
@@ -698,7 +715,7 @@ $documentContext
             if (confirmed == null) {
               discarded = true;
               functionResponses.add(
-                FunctionResponse(call.name, {
+                functionResponsePart(call, {
                   'result': 'cancelled',
                   'message':
                       'The user discarded this. Nothing was saved; do not retry unless asked.',
@@ -722,7 +739,7 @@ $documentContext
             );
             state = state.copyWith(currentPlan: gateUpdated);
 
-            functionResponses.add(FunctionResponse(call.name, gateResult));
+            functionResponses.add(functionResponsePart(call, gateResult));
             continue;
           }
 
@@ -743,7 +760,7 @@ $documentContext
           );
           state = state.copyWith(currentPlan: updatedPlan);
 
-          functionResponses.add(FunctionResponse(call.name, result));
+          functionResponses.add(functionResponsePart(call, result));
         }
 
         // The user said no: end the turn quietly rather than have the model
@@ -756,9 +773,9 @@ $documentContext
         // Send results back to Gemini
         try {
           final toolResponse = await aiChatSession
-              .sendMessage(Content.functionResponses(functionResponses))
+              .send(Content.user(functionResponses))
               .timeout(const Duration(seconds: 60));
-          currentFunctionCalls = toolResponse.functionCalls.toList();
+          currentFunctionCalls = toolResponse.functionCalls;
           responseText = toolResponse.text;
         } catch (e) {
           debugPrint('Tool response failed: $e');
@@ -809,6 +826,7 @@ $documentContext
     } catch (e) {
       setError('Error: $e');
     } finally {
+      aiChatSession?.close();
       // Plan entries only describe intent; drop any that never ran so no
       // spinner is left behind once the turn ends.
       state = state.copyWith(

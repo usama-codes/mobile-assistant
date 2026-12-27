@@ -1,6 +1,6 @@
 import 'package:device_calendar/device_calendar.dart';
 import 'package:flutter/foundation.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
@@ -20,34 +20,34 @@ class CalendarTool implements AgentTool {
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
-      'create_calendar_event',
-      'Create an event in the native device calendar',
-      Schema(
-        SchemaType.object,
+      name: 'create_calendar_event',
+      description: 'Create an event in the native device calendar',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'title': Schema(SchemaType.string),
+          'title': Schema(type: SchemaType.string),
           'startDate': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'ISO 8601 datetime',
           ),
           'endDate': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'ISO 8601 datetime',
           ),
-          'description': Schema(SchemaType.string),
-          'location': Schema(SchemaType.string),
+          'description': Schema(type: SchemaType.string),
+          'location': Schema(type: SchemaType.string),
         },
-        requiredProperties: ['title', 'startDate', 'endDate'],
+        required: ['title', 'startDate', 'endDate'],
       ),
     ),
     FunctionDeclaration(
-      'get_upcoming_events',
-      'List upcoming calendar events in the next N days',
-      Schema(
-        SchemaType.object,
+      name: 'get_upcoming_events',
+      description: 'List upcoming calendar events in the next N days',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
           'daysAhead': Schema(
-            SchemaType.integer,
+            type: SchemaType.integer,
             description: 'How many days ahead to look, default 7',
           ),
         },

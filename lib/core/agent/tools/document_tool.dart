@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:googleai_dart/googleai_dart.dart' hide File;
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/db/app_database.dart';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
@@ -14,57 +14,60 @@ class DocumentTool implements AgentTool {
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
-      'create_document',
-      'Save a document to the knowledge base',
-      Schema(
-        SchemaType.object,
+      name: 'create_document',
+      description: 'Save a document to the knowledge base',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'title': Schema(SchemaType.string),
-          'content': Schema(SchemaType.string),
+          'title': Schema(type: SchemaType.string),
+          'content': Schema(type: SchemaType.string),
           'folder': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description: 'Category folder, e.g. general, work, personal',
           ),
         },
-        requiredProperties: ['title', 'content'],
+        required: ['title', 'content'],
       ),
     ),
     FunctionDeclaration(
-      'search_documents',
-      'Search saved documents by keyword or topic',
-      Schema(
-        SchemaType.object,
+      name: 'search_documents',
+      description: 'Search saved documents by keyword or topic',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'keyword': Schema(SchemaType.string, description: 'Search keyword'),
+          'keyword': Schema(
+            type: SchemaType.string,
+            description: 'Search keyword',
+          ),
         },
-        requiredProperties: ['keyword'],
+        required: ['keyword'],
       ),
     ),
     FunctionDeclaration(
-      'read_document',
-      'Read the full content of a saved document by id',
-      Schema(
-        SchemaType.object,
+      name: 'read_document',
+      description: 'Read the full content of a saved document by id',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'id': Schema(SchemaType.integer, description: 'Document id'),
+          'id': Schema(type: SchemaType.integer, description: 'Document id'),
         },
-        requiredProperties: ['id'],
+        required: ['id'],
       ),
     ),
     FunctionDeclaration(
-      'process_nlp',
-      'Run an NLP operation on a saved document',
-      Schema(
-        SchemaType.object,
+      name: 'process_nlp',
+      description: 'Run an NLP operation on a saved document',
+      parameters: Schema(
+        type: SchemaType.object,
         properties: {
-          'id': Schema(SchemaType.integer),
+          'id': Schema(type: SchemaType.integer),
           'operation': Schema(
-            SchemaType.string,
+            type: SchemaType.string,
             description:
                 'summarize, translate, extract_entities, extract_keywords, generate_flashcards, generate_study_guide, extract_tasks',
           ),
         },
-        requiredProperties: ['id', 'operation'],
+        required: ['id', 'operation'],
       ),
     ),
   ];
