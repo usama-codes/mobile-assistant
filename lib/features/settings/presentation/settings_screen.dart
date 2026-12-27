@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
+import 'package:mobile_assistant/core/services/feedback_links.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/theme/app_theme.dart';
 import 'package:mobile_assistant/features/settings/presentation/settings_provider.dart';
@@ -246,9 +247,46 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
 
+                const _Section('Help and feedback'),
+                _Group(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.bug_report_outlined),
+                      title: const Text('Report a problem'),
+                      subtitle: const Text('Opens a short form on GitHub'),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => _openIssueForm(
+                        context,
+                        ref,
+                        template: 'bug_report.yml',
+                        inferenceStrategy: state.inferenceStrategy,
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.lightbulb_outline_rounded),
+                      title: const Text('Suggest an idea'),
+                      subtitle: const Text('Opens a short form on GitHub'),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => _openIssueForm(
+                        context,
+                        ref,
+                        template: 'suggestion.yml',
+                      ),
+                    ),
+                  ],
+                ),
+
                 const _Section('About'),
                 _Group(
                   children: [
+                    ListTile(
+                      leading: const Icon(Icons.info_outline_rounded),
+                      title: const Text('Version'),
+                      trailing: Text(
+                        ref.watch(appVersionProvider).value ?? '',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.article_outlined),
                       title: const Text('Open-source licences'),
@@ -262,6 +300,32 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
     );
+  }
+
+  static Future<void> _openIssueForm(
+    BuildContext context,
+    WidgetRef ref, {
+    required String template,
+    String? inferenceStrategy,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final version = await ref.read(appVersionProvider.future);
+    final opened = await openInBrowser(
+      issueFormUri(
+        template: template,
+        version: version,
+        inferenceStrategy: inferenceStrategy,
+      ),
+    );
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No browser found. Open github.com/usama-codes/mobile-assistant/issues instead.',
+          ),
+        ),
+      );
+    }
   }
 
   static void _confirm(

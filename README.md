@@ -2,6 +2,8 @@
 
 A Flutter assistant for Android: chat, tasks, expenses, documents and memory, stored on your phone, with a model that can run on the device.
 
+**[Download the latest APK](https://github.com/usama-codes/mobile-assistant/releases/latest)** · [Website](https://usama-codes.github.io/mobile-assistant/)
+
 ## What it does
 
 - Chat by text or voice, with replies read aloud
@@ -25,6 +27,16 @@ Google's free tier may use what you send to improve its products. Use on-device 
 ## Cost
 
 Free. The app has no server and no subscription. Cloud replies use a key you create for free in [Google AI Studio](https://aistudio.google.com/apikey), within Google's free limits.
+
+## Problems and ideas
+
+If something doesn't work, or you have an idea, [open an issue](https://github.com/usama-codes/mobile-assistant/issues/new/choose). There's a short form for each, and you can open it from the app too: **Settings → Help and feedback**.
+
+- [Report a problem](https://github.com/usama-codes/mobile-assistant/issues/new?template=bug_report.yml)
+- [Suggest an idea](https://github.com/usama-codes/mobile-assistant/issues/new?template=suggestion.yml)
+- Anything that could expose someone's data: [report it privately](https://github.com/usama-codes/mobile-assistant/security/advisories/new)
+
+Issues are public, so leave out your API key and anything personal.
 
 ## Build
 
