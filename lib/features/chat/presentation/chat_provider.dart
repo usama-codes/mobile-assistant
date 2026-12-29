@@ -615,6 +615,7 @@ $documentContext
         }
       } else {
         for (final modelName in fallbackModels) {
+          final timer = Stopwatch()..start();
           try {
             inferenceResponse = await InferenceService.instance
                 .generateChatResponse(
@@ -630,6 +631,10 @@ $documentContext
             break; // Success
           } on Exception catch (e) {
             lastException = e;
+            // The type only: the message could quote the request.
+            debugPrint(
+              '$modelName failed after ${timer.elapsedMilliseconds} ms: ${e.runtimeType}',
+            );
             logger.w('Inference failed for $modelName', error: e);
           }
         }

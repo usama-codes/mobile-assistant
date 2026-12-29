@@ -179,16 +179,22 @@ class DocumentTool implements AgentTool {
           return 'No keyword provided for search.';
         }
 
-        final results = await db.query('documents');
-        final matches = results.where((doc) {
-          final t = doc['title'].toString().toLowerCase();
-          final tags = doc['tags'].toString().toLowerCase();
-          return t.contains(keyword) || tags.contains(keyword);
-        }).toList();
-
-        if (matches.isEmpty) return "No documents found matching '$keyword'.";
-        return matches
-            .map((d) => "ID: ${d['id']} - Title: ${d['title']}")
+        // Matched on the phone: only ids and titles go back to the model.
+        final scored = <(int, Map<String, Object?>)>[];
+        for (final doc in await db.query('documents')) {
+          final text = [
+            doc['title'],
+            doc['tags'],
+            await _readStoredText(doc),
+          ].join('\n');
+          final score = documentMatchScore(keyword, text);
+          if (score > 0) scored.add((score, doc));
+        }
+        if (scored.isEmpty) return "No documents found matching '$keyword'.";
+        scored.sort((a, b) => b.$1.compareTo(a.$1));
+        return scored
+            .take(5)
+            .map((m) => "ID: ${m.$2['id']} - Title: ${m.$2['title']}")
             .join('\n');
 
       case 'read_document':
@@ -282,6 +288,18 @@ $content
 
       default:
         return 'Unknown action: $action in DocumentTool';
+    }
+  }
+
+  /// The document's plain text, or '' if its file is missing or unreadable.
+  Future<String> _readStoredText(Map<String, Object?> doc) async {
+    try {
+      final content = await File(doc['file_path'].toString()).readAsString();
+      return VaultService.instance.isEncrypted(content)
+          ? await VaultService.instance.decrypt(content)
+          : content;
+    } catch (_) {
+      return '';
     }
   }
 
@@ -412,4 +430,12 @@ $content
     }
     return chunks;
   }
+}
+
+/// How many different words of [query] appear in [text], ignoring case.
+int documentMatchScore(String query, String text) {
+  final word = RegExp(r'[\p{L}\p{M}\p{N}]+', unicode: true);
+  Set<String> words(String s) =>
+      word.allMatches(s.toLowerCase()).map((m) => m[0]!).toSet();
+  return words(query).intersection(words(text)).length;
 }

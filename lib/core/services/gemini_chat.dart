@@ -52,15 +52,16 @@ class GeminiChat {
 
 /// A client for the Gemini API that authenticates with the user's own key.
 ///
-/// It retries a failed request once; the callers put their own time limits on
-/// top so a slow model can fall back to the next one.
+/// It never retries: on a rate limit the package waits as long as the server
+/// asks, which can use up the caller's time limit. Callers move on to the next
+/// model instead.
 GoogleAIClient geminiClient(String apiKey, {http.Client? httpClient}) =>
     GoogleAIClient(
       httpClient: httpClient,
       config: GoogleAIConfig.googleAI(
         authProvider: ApiKeyProvider(apiKey),
         timeout: const Duration(seconds: 60),
-        retryPolicy: const RetryPolicy(maxRetries: 1),
+        retryPolicy: const RetryPolicy(maxRetries: 0),
       ),
     );
 
