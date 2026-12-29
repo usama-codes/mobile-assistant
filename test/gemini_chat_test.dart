@@ -5,6 +5,7 @@ import 'package:googleai_dart/googleai_dart.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile_assistant/core/services/gemini_chat.dart';
+import 'package:mobile_assistant/core/services/model_cooldown.dart';
 
 void main() {
   test('sends the thought signature back with the tool result', () async {
@@ -103,6 +104,7 @@ void main() {
 
   group('sendWithFallback', () {
     const models = ['first', 'second', 'third'];
+    setUp(modelCooldown.clear);
     http.Response reply(String text) => http.Response(
       jsonEncode({
         'candidates': [
@@ -144,6 +146,7 @@ void main() {
         expect(response.text, 'on time');
         expect(asked, ['first', 'second']);
         expect(chat.model, 'second');
+        expect(modelCooldown.order(models), ['second', 'third', 'first']);
         // The late reply from the first model must not slip into the history.
         await Future<void>.delayed(const Duration(milliseconds: 250));
         expect(chat.history, hasLength(2));
@@ -170,6 +173,8 @@ void main() {
       );
       expect(requests, 2);
       expect(chat.history, isEmpty);
+      // A quick error is not a stall.
+      expect(modelCooldown.order(models), models);
     });
   });
 }
