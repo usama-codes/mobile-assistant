@@ -785,14 +785,20 @@ $documentContext
 
         // Send results back to Gemini
         try {
-          final toolResponse = await aiChatSession
-              .send(Content.user(functionResponses))
-              .timeout(const Duration(seconds: 60));
+          final toolResponse = await aiChatSession.sendWithFallback(
+            Content.user(functionResponses),
+            models: fallbackModels,
+            timeout: const Duration(seconds: 30),
+          );
           currentFunctionCalls = toolResponse.functionCalls;
           responseText = toolResponse.text;
         } catch (e) {
           debugPrint('Tool response failed: $e');
           logger.w('Tool response failed', error: e);
+          // Something may already be saved; say so, or it gets saved twice.
+          if (outcomes.isNotEmpty) {
+            await _addAssistantMessage(outcomes.join('\n'));
+          }
           if (e.toString().toLowerCase().contains('spike') ||
               e.toString().contains('503') ||
               e.toString().toLowerCase().contains('overloaded')) {

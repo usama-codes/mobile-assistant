@@ -248,9 +248,10 @@ class InferenceService {
     logger.i('Running cloud inference with $modelName');
     final GenerateContentResponse response;
     try {
-      response = await session
-          .send(prompt)
-          .timeout(const Duration(seconds: 30));
+      response = await session.send(
+        prompt,
+        timeout: const Duration(seconds: 30),
+      );
     } catch (_) {
       if (existingSession == null) session.close();
       rethrow;
