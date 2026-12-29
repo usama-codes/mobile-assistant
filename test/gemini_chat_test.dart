@@ -83,4 +83,93 @@ void main() {
     await expectLater(chat.send(Content.text('hi')), throwsA(anything));
     expect(chat.history, isEmpty);
   });
+
+  test('gives up at once on a rate limit so the next model can try', () async {
+    var requests = 0;
+    final chat = GeminiChat(
+      apiKey: 'test-key',
+      model: 'gemini-test',
+      httpClient: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 429, headers: {'retry-after': '40'});
+      }),
+    );
+    await expectLater(
+      chat.send(Content.text('hi')).timeout(const Duration(seconds: 2)),
+      throwsA(isA<RateLimitException>()),
+    );
+    expect(requests, 1);
+  });
+
+  group('sendWithFallback', () {
+    const models = ['first', 'second', 'third'];
+    http.Response reply(String text) => http.Response(
+      jsonEncode({
+        'candidates': [
+          {
+            'content': {
+              'role': 'model',
+              'parts': [
+                {'text': text},
+              ],
+            },
+          },
+        ],
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+
+    test(
+      'asks the next model when one stalls, without repeating the turn',
+      () async {
+        final asked = <String>[];
+        final chat = GeminiChat(
+          apiKey: 'test-key',
+          model: 'first',
+          httpClient: MockClient((request) async {
+            asked.add(request.url.pathSegments.last.split(':').first);
+            if (asked.length == 1) {
+              await Future<void>.delayed(const Duration(milliseconds: 200));
+              return reply('too late');
+            }
+            return reply('on time');
+          }),
+        );
+        final response = await chat.sendWithFallback(
+          Content.text('hi'),
+          models: models,
+          timeout: const Duration(milliseconds: 100),
+        );
+        expect(response.text, 'on time');
+        expect(asked, ['first', 'second']);
+        expect(chat.model, 'second');
+        // The late reply from the first model must not slip into the history.
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        expect(chat.history, hasLength(2));
+      },
+    );
+
+    test('throws once every model has failed', () async {
+      var requests = 0;
+      final chat = GeminiChat(
+        apiKey: 'test-key',
+        model: 'second',
+        httpClient: MockClient((_) async {
+          requests++;
+          return http.Response('{}', 503);
+        }),
+      );
+      await expectLater(
+        chat.sendWithFallback(
+          Content.text('hi'),
+          models: models,
+          timeout: const Duration(seconds: 2),
+        ),
+        throwsA(anything),
+      );
+      expect(requests, 2);
+      expect(chat.history, isEmpty);
+    });
+  });
 }

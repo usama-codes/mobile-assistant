@@ -463,6 +463,9 @@ class ChatNotifier extends _$ChatNotifier {
     state = state.copyWith(isGenerating: true);
 
     GeminiChat? aiChatSession;
+    // What was saved or discarded this turn, so the history records it even
+    // when the model doesn't reply.
+    final outcomes = <String>[];
     try {
       // Lazy-load Gemma on first inference (deferred from startup).
       await InferenceService.instance.warmUp();
@@ -612,6 +615,7 @@ $documentContext
         }
       } else {
         for (final modelName in fallbackModels) {
+          final timer = Stopwatch()..start();
           try {
             inferenceResponse = await InferenceService.instance
                 .generateChatResponse(
@@ -627,6 +631,10 @@ $documentContext
             break; // Success
           } on Exception catch (e) {
             lastException = e;
+            // The type only: the message could quote the request.
+            debugPrint(
+              '$modelName failed after ${timer.elapsedMilliseconds} ms: ${e.runtimeType}',
+            );
             logger.w('Inference failed for $modelName', error: e);
           }
         }
@@ -714,6 +722,7 @@ $documentContext
             final confirmed = await _awaitConfirmation(proposal);
             if (confirmed == null) {
               discarded = true;
+              outcomes.add('Discarded “${proposal.title}”; nothing was saved.');
               functionResponses.add(
                 functionResponsePart(call, {
                   'result': 'cancelled',
@@ -728,6 +737,10 @@ $documentContext
             state = state.copyWith(currentPlan: gatePlan);
 
             final gateResult = await _executeProposal(confirmed);
+            final gateText =
+                gateResult['result']?.toString() ??
+                gateResult['error']?.toString();
+            if (gateText != null) outcomes.add(gateText);
 
             final gateUpdated = List<AgentStep>.from(state.currentPlan);
             gateUpdated[gateUpdated.length - 1] = AgentStep(
@@ -772,14 +785,20 @@ $documentContext
 
         // Send results back to Gemini
         try {
-          final toolResponse = await aiChatSession
-              .send(Content.user(functionResponses))
-              .timeout(const Duration(seconds: 60));
+          final toolResponse = await aiChatSession.sendWithFallback(
+            Content.user(functionResponses),
+            models: fallbackModels,
+            timeout: const Duration(seconds: 30),
+          );
           currentFunctionCalls = toolResponse.functionCalls;
           responseText = toolResponse.text;
         } catch (e) {
           debugPrint('Tool response failed: $e');
           logger.w('Tool response failed', error: e);
+          // Something may already be saved; say so, or it gets saved twice.
+          if (outcomes.isNotEmpty) {
+            await _addAssistantMessage(outcomes.join('\n'));
+          }
           if (e.toString().toLowerCase().contains('spike') ||
               e.toString().contains('503') ||
               e.toString().toLowerCase().contains('overloaded')) {
@@ -815,7 +834,13 @@ $documentContext
         }
       }
 
-      final finalResponseText = responseText?.trim();
+      var finalResponseText = responseText?.trim();
+      // A turn that ends without a reply (the user discarded a label) still
+      // needs a record, or the model will act on the same request next time.
+      if ((finalResponseText == null || finalResponseText.isEmpty) &&
+          outcomes.isNotEmpty) {
+        finalResponseText = outcomes.join('\n');
+      }
       if (finalResponseText != null && finalResponseText.isNotEmpty) {
         await _addAssistantMessage(finalResponseText);
         final settings = await ref.read(settingsProvider.future);
