@@ -1,6 +1,10 @@
+import 'dart:async' as async;
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:googleai_dart/googleai_dart.dart';
 import 'package:http/http.dart' as http;
+
+import 'model_cooldown.dart';
 
 /// A conversation with a Gemini model through the Gemini API.
 ///
@@ -36,16 +40,22 @@ class GeminiChat {
     Content content, {
     Duration timeout = const Duration(seconds: 60),
   }) async {
-    final response = await _client.models
-        .generateContent(
-          model: model,
-          request: GenerateContentRequest(
-            contents: [..._history, content],
-            systemInstruction: _systemInstruction,
-            tools: tools,
-          ),
-        )
-        .timeout(timeout);
+    final GenerateContentResponse response;
+    try {
+      response = await _client.models
+          .generateContent(
+            model: model,
+            request: GenerateContentRequest(
+              contents: [..._history, content],
+              systemInstruction: _systemInstruction,
+              tools: tools,
+            ),
+          )
+          .timeout(timeout);
+    } on async.TimeoutException {
+      modelCooldown.stalled(model);
+      rethrow;
+    }
     _history.add(content);
     final reply = response.candidates?.firstOrNull?.content;
     if (reply != null && reply.parts.isNotEmpty) {

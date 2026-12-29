@@ -6,6 +6,7 @@ import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
 import 'package:mobile_assistant/core/services/event_calendar.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:mobile_assistant/core/agent/model_date.dart';
 
 class CalendarTool implements AgentTool {
   static final _plugin = DeviceCalendarPlugin();
@@ -121,8 +122,8 @@ class CalendarTool implements AgentTool {
           }
           debugPrint('[CalendarTool] Using calendar id=$calId');
 
-          final start = DateTime.parse(params['startDate'] as String);
-          final end = DateTime.parse(params['endDate'] as String);
+          final start = parseModelDate(params['startDate'])!;
+          final end = parseModelDate(params['endDate'])!;
 
           final event = Event(calId)
             ..title = params['title'] as String

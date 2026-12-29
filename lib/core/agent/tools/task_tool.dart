@@ -3,6 +3,7 @@ import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/features/tasks/data/task_repository.dart';
 import 'package:mobile_assistant/shared/models/priority.dart';
 import 'package:mobile_assistant/shared/models/task_item.dart';
+import 'package:mobile_assistant/core/agent/model_date.dart';
 
 class TaskTool implements AgentTool {
   TaskTool(this._repo);
@@ -121,7 +122,7 @@ class TaskTool implements AgentTool {
         var dueDate = DateTime.now().add(const Duration(hours: 2));
         final dueDateStr = parameters['dueDate'];
         if (dueDateStr != null) {
-          final parsed = DateTime.tryParse(dueDateStr.toString());
+          final parsed = parseModelDate(dueDateStr);
           if (parsed != null) dueDate = parsed;
         }
 
@@ -150,8 +151,7 @@ class TaskTool implements AgentTool {
           description:
               parameters['description']?.toString() ?? existing.description,
           dueDate: parameters['dueDate'] != null
-              ? (DateTime.tryParse(parameters['dueDate'].toString()) ??
-                    existing.dueDate)
+              ? (parseModelDate(parameters['dueDate']) ?? existing.dueDate)
               : existing.dueDate,
           completed: existing.completed,
           priority: parameters['priority'] != null

@@ -1,12 +1,14 @@
 // ignore_for_file: unused_local_variable, unnecessary_null_comparison
 
-import 'dart:async';
+import 'dart:async' as async;
+import 'dart:async' show Completer;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:mobile_assistant/core/services/profile_service.dart';
 import 'package:googleai_dart/googleai_dart.dart' hide File;
 import 'package:mobile_assistant/core/services/gemini_chat.dart';
+import 'package:mobile_assistant/core/services/model_cooldown.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_assistant/core/agent/action_extractor.dart';
 import 'package:mobile_assistant/core/agent/agent_service.dart';
@@ -25,6 +27,7 @@ import 'package:mobile_assistant/shared/models/agent_step.dart';
 import 'package:mobile_assistant/shared/models/chat_message.dart';
 import 'package:mobile_assistant/shared/models/chat_session.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:mobile_assistant/core/agent/model_date.dart';
 
 part 'chat_provider.g.dart';
 
@@ -267,14 +270,7 @@ class ChatNotifier extends _$ChatNotifier {
     return done ? finished : running;
   }
 
-  DateTime? _parseDateArg(dynamic value) {
-    if (value == null) return null;
-    try {
-      return DateTime.parse(value as String);
-    } catch (_) {
-      return null;
-    }
-  }
+  DateTime? _parseDateArg(dynamic value) => parseModelDate(value);
 
   /// Execute a confirmed proposal through the agent tool registry.
   Future<Map<String, Object?>> _executeProposal(
@@ -376,11 +372,11 @@ class ChatNotifier extends _$ChatNotifier {
     try {
       final apiKey = (await ProfileService.instance.getProfile())?.apiKey;
       if (apiKey == null || apiKey.isEmpty) return;
-      final fallbackModels = [
+      final fallbackModels = modelCooldown.order([
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite',
         'gemini-flash-latest',
-      ];
+      ]);
       GenerateContentResponse? response;
 
       for (final modelName in fallbackModels) {
@@ -404,6 +400,7 @@ class ChatNotifier extends _$ChatNotifier {
           }
           break;
         } catch (e) {
+          if (e is async.TimeoutException) modelCooldown.stalled(modelName);
           logger.e('Chat Title Model $modelName failed', error: e);
         }
       }
@@ -550,11 +547,11 @@ $documentContext
 - Always calculate relative dates accurately based on Current time.
 ''';
 
-      final fallbackModels = [
+      final fallbackModels = modelCooldown.order([
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite',
         'gemini-flash-latest',
-      ];
+      ]);
       InferenceResponse? inferenceResponse;
       Exception? lastException;
 
