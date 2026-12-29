@@ -70,6 +70,8 @@ void main() {
 
     expect(find.text('Holidays'), findsNothing);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.text('b@example.com'), findsOneWidget);
+    expect(find.text('a@example.com'), findsOneWidget);
 
     await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();

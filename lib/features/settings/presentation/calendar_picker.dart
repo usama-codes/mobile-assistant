@@ -26,7 +26,6 @@ class CalendarPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final sorted = writableCalendars(calendars);
 
     return SafeArea(
       child: ListView(
@@ -37,15 +36,8 @@ class CalendarPicker extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text('New events go to', style: t.titleLarge),
           ),
-          for (final (i, c) in sorted.indexed) ...[
-            if (i == 0 || sorted[i - 1].accountName != c.accountName)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(
-                  c.accountName ?? 'On this phone',
-                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
+          const SizedBox(height: 8),
+          for (final c in writableCalendars(calendars))
             ListTile(
               selected: c.id == selectedId,
               leading: Icon(
@@ -54,12 +46,15 @@ class CalendarPicker extends StatelessWidget {
                 color: c.color == null ? cs.outline : Color(c.color!),
               ),
               title: Text(c.name ?? 'Unnamed calendar'),
+              // Google names a main calendar after its account.
+              subtitle: c.accountName == null || c.accountName == c.name
+                  ? null
+                  : Text(c.accountName!),
               trailing: c.id == selectedId
                   ? const Icon(Icons.check_rounded)
                   : null,
               onTap: () => Navigator.pop(context, c.id),
             ),
-          ],
         ],
       ),
     );
