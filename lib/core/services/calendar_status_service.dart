@@ -3,6 +3,7 @@
 import 'package:device_calendar/device_calendar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_assistant/core/services/event_calendar.dart';
 
 /// Describes what's wrong (if anything) with the calendar integration.
 enum CalendarIssue {
@@ -45,7 +46,7 @@ class CalendarStatusService {
     // 2. Account check: can we list calendars?
     try {
       final calsResult = await _plugin.retrieveCalendars();
-      final calendars = calsResult.data ?? [];
+      final calendars = calsResult.data?.toList() ?? <Calendar>[];
       if (calendars.isEmpty) {
         return const CalendarStatusResult(
           issue: CalendarIssue.noAccounts,
@@ -55,24 +56,27 @@ class CalendarStatusService {
           actionMode: CalendarAction.openAccountSettings,
         );
       }
-      // Count distinct accounts (by name) — retrieveCalendars() returns
-      // individual calendars, not accounts; a single Google account can
-      // expose multiple calendars (Primary, Holidays, Birthdays, etc.).
-      final accountNames = <String>{};
-      for (final cal in calendars) {
-        final name = cal.accountName?.trim();
-        if (name != null && name is String && name.isNotEmpty) {
-          accountNames.add(name);
-        }
+      if (writableCalendars(calendars).isEmpty) {
+        return const CalendarStatusResult(
+          issue: CalendarIssue.noAccounts,
+          description:
+              'The calendars on this phone are read-only. Add an account to save events.',
+          actionLabel: 'Add Google account',
+          actionMode: CalendarAction.openAccountSettings,
+        );
       }
-      final accountCount = accountNames.isEmpty ? 1 : accountNames.length;
 
+      final target = eventCalendar(
+        calendars,
+        chosenId: await chosenCalendarId(),
+      );
       return CalendarStatusResult(
         issue: CalendarIssue.ready,
-        description:
-            '$accountCount account${accountCount == 1 ? '' : 's'}, '
-            '${calendars.length} calendar${calendars.length == 1 ? '' : 's'} found.',
-        calendarCount: calendars.length,
+        description: target == null
+            ? 'The calendar you chose is no longer available. Tap to pick another.'
+            : calendarLabel(target),
+        calendars: calendars,
+        targetId: target?.id,
       );
     } catch (e) {
       debugPrint('[CalendarStatusService] retrieveCalendars error: $e');
@@ -109,14 +113,18 @@ class CalendarStatusResult {
     required this.description,
     this.actionLabel,
     this.actionMode = CalendarAction.none,
-    this.calendarCount = 0,
+    this.calendars = const [],
+    this.targetId,
   });
 
   final CalendarIssue issue;
   final String description;
   final String? actionLabel;
   final CalendarAction actionMode;
-  final int calendarCount;
+  final List<Calendar> calendars;
+
+  /// The calendar new events go to, if there is one.
+  final String? targetId;
 
   bool get isReady => issue == CalendarIssue.ready;
   bool get needsAction => actionMode != CalendarAction.none;

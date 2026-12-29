@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
+import 'package:mobile_assistant/core/services/event_calendar.dart';
 import 'package:mobile_assistant/core/services/feedback_links.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/theme/app_theme.dart';
+import 'package:mobile_assistant/features/settings/presentation/calendar_picker.dart';
 import 'package:mobile_assistant/features/settings/presentation/settings_provider.dart';
 import 'package:mobile_assistant/l10n/app_localizations.dart';
 import 'package:mobile_assistant/main.dart';
@@ -597,8 +599,20 @@ class _CalendarIntegrationCard extends ConsumerWidget {
             : Icons.calendar_month_outlined;
         return ListTile(
           leading: Icon(icon),
-          title: const Text('Phone calendar'),
+          title: Text(status.isReady ? 'New events go to' : 'Phone calendar'),
           subtitle: Text(status.description),
+          onTap: status.isReady
+              ? () async {
+                  final id = await showCalendarPicker(
+                    context,
+                    calendars: status.calendars,
+                    selectedId: status.targetId,
+                  );
+                  if (id == null) return;
+                  await chooseCalendar(id);
+                  ref.invalidate(calendarStatusProvider);
+                }
+              : null,
           trailing: status.needsAction
               ? FilledButton.tonal(
                   onPressed: () async {
@@ -613,6 +627,8 @@ class _CalendarIntegrationCard extends ConsumerWidget {
                   },
                   child: Text(status.actionLabel ?? 'Fix'),
                 )
+              : status.isReady
+              ? const Icon(Icons.chevron_right_rounded)
               : null,
         );
       },

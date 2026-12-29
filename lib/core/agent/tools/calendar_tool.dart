@@ -4,6 +4,7 @@ import 'package:googleai_dart/googleai_dart.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_assistant/core/agent/agent_tool.dart';
 import 'package:mobile_assistant/core/services/calendar_status_service.dart';
+import 'package:mobile_assistant/core/services/event_calendar.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 class CalendarTool implements AgentTool {
@@ -107,31 +108,16 @@ class CalendarTool implements AgentTool {
           final allCals = calsResult.data?.toList() ?? <Calendar>[];
           debugPrint('[CalendarTool] Total calendars: ${allCals.length}');
 
-          // Prefer writable calendars; fall back to all if none found
-          var writableCals = allCals
-              .where((c) => c.isReadOnly == false)
-              .toList();
-          if (writableCals.isEmpty) writableCals = allCals;
-          if (writableCals.isEmpty) {
-            return 'No calendars found on device. Please open your Calendar app and ensure at least one calendar is configured.';
+          if (writableCalendars(allCals).isEmpty) {
+            return 'No calendar on this phone accepts new events. Add an account in the Calendar app, then try again.';
           }
 
-          // Prioritize Google Calendar accounts
-          Calendar? selectedCal;
-          try {
-            selectedCal = writableCals.firstWhere((c) {
-              final type = c.accountType?.toLowerCase() ?? '';
-              final name = c.accountName?.toLowerCase() ?? '';
-              return type.contains('com.google') || name.contains('@gmail.com');
-            });
-          } catch (_) {
-            selectedCal = null;
-          }
-          selectedCal ??= writableCals.first;
-
-          final calId = selectedCal.id;
+          final calId = eventCalendar(
+            allCals,
+            chosenId: await chosenCalendarId(),
+          )?.id;
           if (calId == null) {
-            return 'Could not read the calendars on this phone. Open your Calendar app once, then try again.';
+            return 'Not added: the calendar chosen for new events is no longer available. Pick another in Settings → Calendar, then try again.';
           }
           debugPrint('[CalendarTool] Using calendar id=$calId');
 
