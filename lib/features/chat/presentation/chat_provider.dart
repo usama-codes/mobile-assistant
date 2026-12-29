@@ -27,6 +27,7 @@ import 'package:mobile_assistant/shared/models/agent_step.dart';
 import 'package:mobile_assistant/shared/models/chat_message.dart';
 import 'package:mobile_assistant/shared/models/chat_session.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:mobile_assistant/core/agent/model_date.dart';
 
 part 'chat_provider.g.dart';
 
@@ -269,14 +270,7 @@ class ChatNotifier extends _$ChatNotifier {
     return done ? finished : running;
   }
 
-  DateTime? _parseDateArg(dynamic value) {
-    if (value == null) return null;
-    try {
-      return DateTime.parse(value as String);
-    } catch (_) {
-      return null;
-    }
-  }
+  DateTime? _parseDateArg(dynamic value) => parseModelDate(value);
 
   /// Execute a confirmed proposal through the agent tool registry.
   Future<Map<String, Object?>> _executeProposal(

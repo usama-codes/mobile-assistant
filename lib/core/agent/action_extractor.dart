@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/shared/models/action_proposal.dart';
+import 'package:mobile_assistant/core/agent/model_date.dart';
 
 /// Extracts structured action proposals from user messages + RAG context
 /// using the LOCAL Gemma model. This is the first step of the
@@ -167,20 +168,11 @@ Rules:
         return null;
       }
 
-      DateTime? parseDate(dynamic value) {
-        if (value == null) return null;
-        try {
-          return DateTime.parse(value as String);
-        } catch (_) {
-          return null;
-        }
-      }
-
       return ActionProposal(
         action: action,
         title: title.trim(),
-        startDate: parseDate(json['startDate']),
-        endDate: parseDate(json['endDate']),
+        startDate: parseModelDate(json['startDate']),
+        endDate: parseModelDate(json['endDate']),
         description: json['description'] as String?,
         location: json['location'] as String?,
         sourceDocTitle: json['sourceDocTitle'] as String?,
