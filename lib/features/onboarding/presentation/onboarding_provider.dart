@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
@@ -124,12 +123,7 @@ class OnboardingNotifier extends _$OnboardingNotifier {
       }
 
       // Install it into Gemma
-      await FlutterGemma.installModel(
-        modelType: ModelType.gemmaIt,
-        fileType: ModelFileType.binary,
-      ).fromFile(finalFilePath).install();
-
-      InferenceService.instance.isLocalModelLoaded = true;
+      await InferenceService.instance.installModelFile(finalFilePath);
       await ProfileService.instance.setOnboardingComplete(true);
       state = state.copyWith(isDownloading: false, isComplete: true);
     } catch (e) {

@@ -18,7 +18,7 @@ class MemoryEntity {
   @Property(type: PropertyType.date)
   DateTime createdAt;
 
-  @HnswIndex(dimensions: 768)
+  @HnswIndex(dimensions: 384)
   @Property(type: PropertyType.floatVector)
   List<double>? embedding;
 }

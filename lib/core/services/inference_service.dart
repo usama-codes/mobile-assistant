@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_gemma/flutter_gemma.dart' hide Tool;
 import 'package:flutter_gemma_mediapipe/flutter_gemma_mediapipe.dart';
-import 'package:googleai_dart/googleai_dart.dart';
+import 'package:googleai_dart/googleai_dart.dart' hide File;
 import 'package:mobile_assistant/core/services/analytics_service.dart';
 import 'package:mobile_assistant/core/services/gemini_chat.dart';
+import 'package:mobile_assistant/core/services/local_embedding_service.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum InferenceStrategy { cloudOnly, localOnly, hybrid }
@@ -28,7 +34,9 @@ class InferenceService {
 
   InferenceStrategy strategy = InferenceStrategy.hybrid;
   bool isLocalModelLoaded = false;
-  bool _warmedUp = false;
+  Future<void>? _warmUp;
+
+  static const modelFileName = 'gemma-2b-it-cpu-int4.bin';
 
   /// Lightweight check — does NOT load Gemma. Used at startup to see if the
   /// model happens to be cached from a prior session.
@@ -37,12 +45,12 @@ class InferenceService {
     logger.i('Gemma model cached: $isLocalModelLoaded');
   }
 
-  /// Load Gemma on first chat use. Called lazily so the app starts fast.
-  /// Subsequent calls are no-ops once the model is loaded.
-  Future<void> warmUp() async {
-    if (_warmedUp) return;
-    _warmedUp = true;
+  /// Set up the Gemma plugin and find a model downloaded earlier. This only
+  /// registers the file; the weights load on the first reply. Runs once, and
+  /// every caller waits for that same run. A failed run can be retried.
+  Future<void> warmUp() => _warmUp ??= _initializeGemma();
 
+  Future<void> _initializeGemma() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final currentFileType =
@@ -66,15 +74,75 @@ class InferenceService {
         inferenceEngines: [const MediaPipeEngine()],
       );
 
+      // The plugin only looks in the documents folder after a restart, but
+      // downloads are stored in the support folder, so register it again.
+      if (!FlutterGemma.hasActiveModel()) {
+        final file = await findModelFile();
+        if (file != null) await _register(file);
+      }
+
       isLocalModelLoaded = FlutterGemma.hasActiveModel();
       logger.i('Gemma model loaded: $isLocalModelLoaded');
     } catch (e, st) {
+      _warmUp = null;
       logger.e(
         'Failed to initialize local Gemma model',
         error: e,
         stackTrace: st,
       );
       isLocalModelLoaded = false;
+    }
+  }
+
+  /// Every place a downloaded model may be: older versions of the app used
+  /// the documents folder.
+  static Future<List<File>> _modelLocations() async => [
+    File(
+      p.join((await getApplicationDocumentsDirectory()).path, modelFileName),
+    ),
+    File(
+      p.join(
+        (await getApplicationSupportDirectory()).path,
+        'models',
+        modelFileName,
+      ),
+    ),
+  ];
+
+  /// The downloaded model, or null when there is none.
+  static Future<File?> findModelFile() async {
+    for (final file in await _modelLocations()) {
+      if (file.existsSync()) return file;
+    }
+    return null;
+  }
+
+  static Future<void> _register(File file) => FlutterGemma.installModel(
+    modelType: ModelType.gemmaIt,
+    fileType: ModelFileType.binary,
+  ).fromFile(file.path).install();
+
+  /// Make a freshly downloaded model usable. The plugin must be set up first.
+  Future<void> installModelFile(String path) async {
+    await warmUp();
+    await _register(File(path));
+    isLocalModelLoaded = true;
+    // Offline replies also search memories and documents; fetch that small
+    // model while there is a connection.
+    unawaited(LocalEmbeddingService.instance.ensureReady());
+  }
+
+  /// Remove the model from the phone. The file itself must go too, or the
+  /// next start would find it and turn it back on.
+  Future<void> deleteModel() async {
+    isLocalModelLoaded = false;
+    for (final file in await _modelLocations()) {
+      if (file.existsSync()) await file.delete();
+    }
+    await warmUp();
+    isLocalModelLoaded = false;
+    if (await FlutterGemma.isModelInstalled(modelFileName)) {
+      await FlutterGemma.uninstallModel(modelFileName);
     }
   }
 

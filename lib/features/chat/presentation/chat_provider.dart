@@ -510,19 +510,14 @@ class ChatNotifier extends _$ChatNotifier {
       }
 
       // ── PRIVACY BOUNDARY ────────────────────────────────────────────────
-      // Retrieved document content must NEVER reach a cloud API. If relevant
-      // documents were found, the answer is generated on-device regardless of
-      // the configured strategy. If the local model isn't available, tell the
-      // user why rather than silently leaking content to the cloud.
+      // Excerpts found here are only ever given to the on-device model, which
+      // then answers without a cloud fallback. When the cloud is answering,
+      // leave them out: it can ask for a document with the document tools, as
+      // the README and privacy page describe.
+      final answersOnDevice =
+          svc.isLocalModelLoaded && svc.strategy != InferenceStrategy.cloudOnly;
+      if (!answersOnDevice) documentContext = '';
       final hasDocContext = documentContext.isNotEmpty;
-      if (hasDocContext && !svc.isLocalModelLoaded) {
-        setError(
-          'This question references your saved documents. '
-          'Document-aware answers are generated on-device for privacy — '
-          'enable the local Gemma model in Settings to continue.',
-        );
-        return;
-      }
       final mustUseLocal = isLocalOnly || hasDocContext;
 
       final systemInstruction =

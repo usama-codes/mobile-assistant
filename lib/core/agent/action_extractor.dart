@@ -5,6 +5,20 @@ import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/shared/models/action_proposal.dart';
 import 'package:mobile_assistant/core/agent/model_date.dart';
 
+final _requestOpening = RegExp(
+  r'^(please|can|could|would|will|shall|should)\b',
+  caseSensitive: false,
+);
+
+/// Whether [message] only asks something ("What is my rent?") and so has no
+/// action to extract. Gemma 2B proposes a task for these anyway. Requests
+/// phrased as questions ("Can you remind me…?") are not plain questions.
+bool isPlainQuestion(String message) {
+  final text = message.trim();
+  return (text.endsWith('?') || text.endsWith('؟')) &&
+      !_requestOpening.hasMatch(text);
+}
+
 /// Extracts structured action proposals from user messages + RAG context
 /// using the LOCAL Gemma model. This is the first step of the
 /// extraction → confirm → calendar-write pipeline.
@@ -60,6 +74,8 @@ Rules:
     String documentContext = '',
     String memoryContext = '',
   }) async {
+    if (isPlainQuestion(userMessage)) return null;
+
     final svc = InferenceService.instance;
 
     // Local model must be available for extraction

@@ -55,7 +55,7 @@ final _entities = <obx_int.ModelEntity>[
         type: 28,
         flags: 8,
         indexId: const obx_int.IdUid(1, 8273250877100995711),
-        hnswParams: obx_int.ModelHnswParams(dimensions: 768),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 384),
       ),
     ],
     relations: <obx_int.ModelRelation>[],

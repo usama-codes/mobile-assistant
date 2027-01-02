@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mobile_assistant/core/db/database.dart' show getDatabasesPath;
 import 'package:mobile_assistant/core/providers/database_provider.dart';
@@ -258,12 +257,7 @@ class SettingsNotifier extends _$SettingsNotifier {
         finalFilePath = newFilePath;
       }
 
-      await FlutterGemma.installModel(
-        modelType: ModelType.gemmaIt,
-        fileType: ModelFileType.binary,
-      ).fromFile(finalFilePath).install();
-
-      InferenceService.instance.isLocalModelLoaded = true;
+      await InferenceService.instance.installModelFile(finalFilePath);
       state = AsyncData(
         state.value!.copyWith(
           isDownloadingModel: false,
@@ -283,8 +277,7 @@ class SettingsNotifier extends _$SettingsNotifier {
 
   Future<void> deleteGemmaModel() async {
     try {
-      await FlutterGemma.uninstallModel('gemma-2b-it-cpu-int4');
-      InferenceService.instance.isLocalModelLoaded = false;
+      await InferenceService.instance.deleteModel();
       state = AsyncData(state.value!.copyWith(modelDownloadComplete: false));
     } catch (e) {
       // ignore
