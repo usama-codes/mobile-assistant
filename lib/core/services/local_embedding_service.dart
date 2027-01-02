@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:background_downloader/background_downloader.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
 import 'package:onnxruntime/onnxruntime.dart';
@@ -21,57 +24,60 @@ class LocalEmbeddingService {
   static const int maxSequenceLength = 128;
 
   static const _modelName = 'model_quantized.onnx';
+
+  // Pinned to a commit so the file cannot move or change underneath us.
   static const _modelUrl =
-      'https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2'
-      '/resolve/main/onnx/model_quantized.onnx';
+      'https://huggingface.co/Xenova/all-MiniLM-L6-v2'
+      '/resolve/751bff37182d3f1213fa05d7196b954e230abad9'
+      '/onnx/model_quantized.onnx';
 
   // ── State ──────────────────────────────────────────────────────────────
   Map<String, int>? _vocab;
   OrtSession? _session;
-  bool _initialising = false;
   bool _ready = false;
+  Future<void>? _preparing;
 
   bool get isReady => _ready;
 
+  /// Fetches the model file. Replaced in tests.
+  @visibleForTesting
+  Future<TaskStatus> Function(DownloadTask task) download = (task) async =>
+      (await FileDownloader().download(task)).status;
+
   // ── Public API ─────────────────────────────────────────────────────────
 
-  /// Ensure the ONNX session is loaded.  Downloads the model on first use.
-  /// The vocab is expected to be in `assets/minilm_vocab.txt`.
-  Future<void> ensureReady({void Function(int percent)? onProgress}) async {
-    if (_ready || _initialising) return;
-    _initialising = true;
+  /// Load the model, downloading it first if it is missing. Offline, the
+  /// download waits for a connection, so replies must not await this.
+  /// Concurrent calls share one attempt; a failed one can be retried.
+  Future<void> ensureReady() async {
+    if (_ready) return;
+    await (_preparing ??= _prepare().whenComplete(() => _preparing = null));
+  }
 
+  static DownloadTask _downloadTask() => DownloadTask(
+    url: _modelUrl,
+    filename: _modelName,
+    directory: 'embeddings',
+    baseDirectory: BaseDirectory.applicationDocuments,
+    updates: Updates.statusAndProgress,
+    retries: 3,
+  );
+
+  Future<void> _prepare() async {
     try {
-      // Use background_downloader's canonical path resolution (matches
-      // the Gemma download pattern in onboarding_provider.dart).
-      final task = DownloadTask(
-        url: _modelUrl,
-        filename: _modelName,
-        directory: 'embeddings',
-        baseDirectory: BaseDirectory.applicationDocuments,
-        updates: Updates.statusAndProgress,
-        retries: 3,
-      );
-      final modelFilePath = await task.filePath();
-      final modelFile = File(modelFilePath);
-      _modelPath = modelFilePath;
+      final task = _downloadTask();
+      final modelFile = File(await task.filePath());
 
-      // Download model if missing.
       if (!await modelFile.exists()) {
         logger.i('Downloading ONNX embedding model...');
-        await FileDownloader().download(
-          task,
-          onProgress: (p) {
-            if (onProgress != null && p > 0) onProgress((p * 100).toInt());
-          },
-        );
-        logger.i('Embedding model downloaded to $modelFilePath');
+        final status = await download(task);
+        if (status != TaskStatus.complete) {
+          throw Exception('Embedding model download ended as ${status.name}');
+        }
       }
 
-      // Load vocab from asset.
       _vocab = await _loadVocabAsset();
 
-      // Create ONNX session.
       final options = OrtSessionOptions();
       options.setIntraOpNumThreads(2);
       options.setSessionGraphOptimizationLevel(
@@ -87,18 +93,22 @@ class LocalEmbeddingService {
       );
     } catch (e, st) {
       logger.e('LocalEmbeddingService init failed', error: e, stackTrace: st);
-    } finally {
-      _initialising = false;
     }
   }
 
   /// Embed [text] into a 384-dimensional vector.
   ///
-  /// Lazily initialises the model on first call (downloads it if missing).
-  /// Returns `null` when the model is not available or inference fails.
+  /// Never waits for the network: while the model file is missing it is
+  /// fetched in the background and this returns `null`, as it also does when
+  /// inference fails.
   Future<List<double>?> embed(String text) async {
-    if (!_ready && !_initialising) {
-      await ensureReady();
+    if (!_ready) {
+      if (await File(await _downloadTask().filePath()).exists()) {
+        await ensureReady();
+      } else {
+        unawaited(ensureReady());
+        return null;
+      }
     }
     if (!_ready || _session == null || _vocab == null) return null;
 
@@ -135,8 +145,12 @@ class LocalEmbeddingService {
       final tensor = outputs.first;
       if (tensor == null) return null;
 
-      final raw = tensor.value;
-      final vector = _flattenToDouble(raw);
+      // The model returns one vector per token: [1, sequence, dimension].
+      final tokens = (tensor.value as List).first as List;
+      final vector = meanPool(tokens, inputs.attentionMask);
+      for (final output in outputs) {
+        output?.release();
+      }
       if (vector.length != dimension) {
         logger.w('Embedding dim mismatch: ${vector.length} vs $dimension');
         return null;
@@ -156,21 +170,6 @@ class LocalEmbeddingService {
   }
 
   // ── Private: vocab loading ─────────────────────────────────────────────
-
-  static String? _modelPath;
-
-  /// Resolved path of the ONNX model on disk.
-  static Future<String> get modelPath async {
-    if (_modelPath != null) return _modelPath!;
-    final task = DownloadTask(
-      url: _modelUrl,
-      filename: _modelName,
-      directory: 'embeddings',
-      baseDirectory: BaseDirectory.applicationDocuments,
-    );
-    _modelPath = await task.filePath();
-    return _modelPath!;
-  }
 
   static Future<Map<String, int>> _loadVocabAsset() async {
     const assetPath = 'assets/minilm_vocab.txt';
@@ -341,20 +340,20 @@ class LocalEmbeddingService {
 
   // ── Helpers ────────────────────────────────────────────────────────────
 
-  static List<double> _flattenToDouble(dynamic v) {
-    final out = <double>[];
-    _flatten(v, out);
-    return out;
-  }
-
-  static void _flatten(dynamic v, List<double> out) {
-    if (v is List) {
-      for (final item in v) {
-        _flatten(item, out);
+  /// Average the vectors of the real (unmasked) tokens and scale to length 1,
+  /// which is how all-MiniLM-L6-v2 turns token vectors into a sentence vector.
+  @visibleForTesting
+  static List<double> meanPool(List<dynamic> tokens, List<int> mask) {
+    final sum = List<double>.filled((tokens.first as List).length, 0);
+    for (var t = 0; t < tokens.length; t++) {
+      if (mask[t] == 0) continue;
+      final token = tokens[t] as List;
+      for (var d = 0; d < sum.length; d++) {
+        sum[d] += (token[d] as num).toDouble();
       }
-    } else if (v is num) {
-      out.add(v.toDouble());
     }
+    final norm = sqrt(sum.fold<double>(0, (a, v) => a + v * v));
+    return norm == 0 ? sum : [for (final v in sum) v / norm];
   }
 }
 

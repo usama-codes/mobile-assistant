@@ -9,8 +9,14 @@ import 'package:mobile_assistant/core/services/embedding_service.dart';
 import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/services/vault_service.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
 
 class DocumentTool implements AgentTool {
+  /// How close a passage must be to the question to count as relevant. With
+  /// all-MiniLM-L6-v2 a question about a document scores about 0.5 to 0.65
+  /// against it, and unrelated text stays below 0.1.
+  static const _minSimilarity = 0.4;
+
   @override
   List<FunctionDeclaration> get declarations => [
     FunctionDeclaration(
@@ -314,6 +320,8 @@ $content
       return _keywordSearchContext(query);
     }
 
+    await _embedMissingChunks(db);
+
     final results = await db.rawQuery('''
       SELECT c.content, c.embedding, d.id as docId, d.title
       FROM document_chunks c
@@ -342,7 +350,7 @@ $content
     );
     final topChunks = scoredChunks
         .take(5)
-        .where((m) => (m['score'] as double) > 0.6)
+        .where((m) => (m['score'] as double) > _minSimilarity)
         .toList();
 
     if (topChunks.isEmpty) return '';
@@ -363,6 +371,34 @@ $content
     }
 
     return excerpts.join(r'\n\n');
+  }
+
+  /// Documents saved before the search model was on the phone have no vectors,
+  /// and would never be found. Add them once the model is there.
+  Future<void> _embedMissingChunks(Database db) async {
+    final missing = await db.query(
+      'document_chunks',
+      columns: ['id', 'content'],
+      where: 'embedding IS NULL',
+    );
+    for (final row in missing) {
+      try {
+        final stored = row['content'] as String;
+        final text = VaultService.instance.isEncrypted(stored)
+            ? await VaultService.instance.decrypt(stored)
+            : stored;
+        final vector = await EmbeddingService.getEmbedding(text);
+        if (vector == null) return;
+        await db.update(
+          'document_chunks',
+          {'embedding': jsonEncode(vector)},
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+      } catch (e) {
+        logger.w('Could not index chunk ${row['id']}', error: e);
+      }
+    }
   }
 
   /// Keyword fallback for RAG when the local embedding model is unavailable.

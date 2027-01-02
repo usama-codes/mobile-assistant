@@ -148,6 +148,8 @@ class MemoryRepositoryImpl implements MemoryRepository {
       return _keywordSearchMemories(query, limit);
     }
 
+    await _embedMissing();
+
     // Use ObjectBox native vector search
     // We request a bit more limit, then rerank with recency/importance
     final qb = _box.query(
@@ -162,12 +164,8 @@ class MemoryRepositoryImpl implements MemoryRepository {
     for (final match in results) {
       final entity = match.object;
 
-      // ObjectBox returns distance. Closer to 0 is better.
-      // We convert distance to similarity score approx (1 - distance) or using exponential decay
-      // Using simple conversion here
-      // ObjectBox returns score.
-      final distance = match.score;
-      final semanticScore = distance;
+      // A distance: 0 is identical, so turn it into "higher is better".
+      final semanticScore = 1 / (1 + match.score);
 
       final recency = DateTime.now().difference(entity.createdAt).inDays;
       final recencyScore = 1.0 / (1.0 + recency);
@@ -206,6 +204,25 @@ class MemoryRepositoryImpl implements MemoryRepository {
         .take(limit)
         .map((m) => m['fact'] as dom.MemoryFact)
         .toList();
+  }
+
+  /// Memories saved before the search model was on the phone have no vector,
+  /// and vector search would never find them. Add it once the model is there.
+  Future<void> _embedMissing() async {
+    final query = _box.query(MemoryEntity_.embedding.isNull()).build();
+    final missing = query.find();
+    query.close();
+    for (final entity in missing) {
+      try {
+        final fact = VaultService.instance.isEncrypted(entity.fact)
+            ? await VaultService.instance.decrypt(entity.fact)
+            : entity.fact;
+        entity.embedding = await EmbeddingService.getEmbedding(fact);
+        if (entity.embedding != null) _box.put(entity, mode: PutMode.update);
+      } catch (e) {
+        debugPrint('Could not index memory ${entity.id}: ${e.runtimeType}');
+      }
+    }
   }
 
   /// Keyword fallback when the local embedding model is unavailable.

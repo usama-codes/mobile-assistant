@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_assistant/features/settings/presentation/settings_provider.dart';
 import 'package:mobile_assistant/core/db/objectbox.dart';
 import 'package:mobile_assistant/core/services/analytics_service.dart';
+import 'package:mobile_assistant/core/services/inference_service.dart';
 import 'package:mobile_assistant/core/services/migration_service.dart';
 import 'package:mobile_assistant/core/services/notification_service.dart';
 import 'package:mobile_assistant/core/services/vault_service.dart';
@@ -45,8 +48,10 @@ Future<void> main() async {
 /// Background init — fire-and-forget, runs concurrently with splash animation.
 /// VaultService, MigrationService, VoiceService, NotificationService are
 /// lightweight and finish well within the 2400 ms splash window.
-/// Gemma is NOT loaded here — it's deferred to first chat use (warmUp()).
+/// Gemma's weights are NOT loaded here, only on the first reply; warmUp() just
+/// finds the downloaded model so the app knows it has one.
 Future<void> _initializeApp() async {
+  unawaited(InferenceService.instance.warmUp());
   try {
     await VaultService.instance.initialize();
     await MigrationService.runMigrations();
